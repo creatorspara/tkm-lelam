@@ -96,7 +96,9 @@ export function TournamentAdminWorkspace({
 }: TournamentAdminWorkspaceProps) {
   const router = useRouter();
   const { pushToast } = useToast();
-  const [activeTab, setActiveTab] = React.useState('overview');
+  const [activeTab, setActiveTab] = React.useState(
+    auction?.status === 'live' || auction?.status === 'paused' ? 'live' : 'overview'
+  );
   const [busy, setBusy] = React.useState(false);
   const [nowTimestamp] = React.useState(() => Date.now());
 
@@ -431,6 +433,14 @@ export function TournamentAdminWorkspace({
           <p className="text-xs text-[#9292A3]">{tournament.venue || 'TKM College of Engineering'}</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button
+            variant={activeTab === 'live' ? 'primary' : 'success'}
+            size="sm"
+            leftIcon={<Gavel className="h-3.5 w-3.5" />}
+            onClick={() => setActiveTab('live')}
+          >
+            Auctioneer Console
+          </Button>
           <Link href={`/tournaments/${tournament.slug}/live`} target="_blank">
             <Button variant="outline" size="sm" rightIcon={<ExternalLink className="h-3.5 w-3.5" />}>
               Public Live Screen

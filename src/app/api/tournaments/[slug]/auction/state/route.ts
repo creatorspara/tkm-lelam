@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createSupabasePrivilegedClient } from '@/lib/supabase/admin';
 import { createSupabasePublicClient } from '@/lib/supabase/public';
 import { getAuthSessionContext, verifyTournamentAdminAccess } from '@/lib/auth/session';
+import { getVerifiedTeamPassFromCookies } from '@/lib/auth/team-pass';
 
 export async function GET(
   _request: NextRequest,
@@ -25,15 +26,20 @@ export async function GET(
     return NextResponse.json({ error: 'Tournament unavailable.' }, { status: 404 });
   }
 
-  const session = await getAuthSessionContext();
+  const [session, teamPass] = await Promise.all([
+    getAuthSessionContext(),
+    getVerifiedTeamPassFromCookies(),
+  ]);
+  const passTeamId =
+    teamPass && teamPass.tournamentSlug === slug ? teamPass.teamId : null;
   const adminCheck = session.user
     ? await verifyTournamentAdminAccess(tournament.id)
     : { allowed: false };
 
   if (tournament.publication_status !== 'published' && !adminCheck.allowed) {
-    // Allow team owner of that tournament even if draft
-    let isTeamOwnerInTournament = false;
-    if (session.user) {
+    // Allow team owner or guest Team Pass holder of that tournament even if draft
+    let isTeamOwnerInTournament = Boolean(passTeamId);
+    if (!isTeamOwnerInTournament && session.user) {
       const { data: ownTeam } = await admin
         .from('teams')
         .select('id')
@@ -80,9 +86,11 @@ export async function GET(
   ]);
 
   // Sanitize teams for public viewers (never leak owner_user_id; purse only visible to participants/admins)
-  const myTeamId = session.user
-    ? (teams ?? []).find((t) => t.owner_user_id === session.user?.id)?.id ?? null
-    : null;
+  const myTeamId =
+    passTeamId ??
+    (session.user
+      ? (teams ?? []).find((t) => t.owner_user_id === session.user?.id)?.id ?? null
+      : null);
   const canSeeFinancials = adminCheck.allowed || Boolean(myTeamId);
 
   const sanitizedTeams = (teams ?? []).map((t) => ({

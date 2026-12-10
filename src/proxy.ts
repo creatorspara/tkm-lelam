@@ -40,9 +40,11 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const pathname = request.nextUrl.pathname;
-  const requiresAuth = PROTECTED_PREFIXES.some((prefix) =>
-    pathname.startsWith(prefix)
-  );
+  // Team bidding desk supports passwordless Team Pass cookies (verified server-side in page.tsx)
+  const isTeamDeskRoute = /^\/tournament\/[^/]+\/team(\/.*)?$/.test(pathname);
+  const requiresAuth =
+    !isTeamDeskRoute &&
+    PROTECTED_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 
   if (requiresAuth && !user) {
     const loginUrl = new URL('/login', request.url);
