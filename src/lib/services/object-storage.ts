@@ -176,7 +176,7 @@ async function uploadHeavyObjectNative(params: {
         'X-Bz-File-Name': encodeB2FileName(params.key),
         'Content-Type': params.contentType,
         'X-Bz-Content-Sha1': sha1Hex,
-        'X-Bz-Info-b2-cache-control': 'public, max-age=31536000, immutable',
+        'X-Bz-Info-b2-cache-control': encodeURIComponent('public, max-age=31536000, immutable'),
       },
       body: new Uint8Array(params.buffer),
       cache: 'no-store',

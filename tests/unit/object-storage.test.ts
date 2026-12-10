@@ -95,5 +95,11 @@ describe('Backblaze B2 Object Storage Security & Config', () => {
     expect(res.provider).toBe('backblaze_b2');
     expect(res.url).toBe('/api/storage/b2?key=players%2Ft-1%2Fp-1%2Fphoto.webp');
     expect(fetchMock).toHaveBeenCalledTimes(4);
+
+    const uploadCallInit = fetchMock.mock.calls[3]?.[1] as RequestInit | undefined;
+    const uploadHeaders = uploadCallInit?.headers as Record<string, string> | undefined;
+    expect(uploadHeaders?.['X-Bz-Info-b2-cache-control']).toBe(
+      'public%2C%20max-age%3D31536000%2C%20immutable'
+    );
   });
 });
