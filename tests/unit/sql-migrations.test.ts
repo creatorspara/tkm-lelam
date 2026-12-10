@@ -10,6 +10,7 @@ describe('Supabase Migrations & Security Invariants', () => {
   const m4 = fs.readFileSync(path.join(migrationsDir, '0004_auction_control_rpc.sql'), 'utf8');
   const m7 = fs.readFileSync(path.join(migrationsDir, '0007_tournament_admin_creation_limit.sql'), 'utf8');
   const m8 = fs.readFileSync(path.join(migrationsDir, '0008_public_player_registration.sql'), 'utf8');
+  const m9 = fs.readFileSync(path.join(migrationsDir, '0009_passwordless_team_pass.sql'), 'utf8');
 
   const requiredTables = [
     'profiles',
@@ -59,5 +60,13 @@ describe('Supabase Migrations & Security Invariants', () => {
     expect(m8).toContain('CREATE OR REPLACE FUNCTION public.register_player_for_tournament');
     expect(m8).toContain('SECURITY DEFINER');
     expect(m8).toContain("registration_status <> 'open'");
+  });
+
+  it('defines passwordless Team Pass claim, verify, and atomic bid RPCs', () => {
+    expect(m9).toContain('CREATE TABLE IF NOT EXISTS public.team_pass_sessions');
+    expect(m9).toContain('CREATE OR REPLACE FUNCTION public.claim_team_with_pass');
+    expect(m9).toContain('CREATE OR REPLACE FUNCTION public.verify_team_pass');
+    expect(m9).toContain('CREATE OR REPLACE FUNCTION public.place_auction_bid_with_pass');
+    expect(m9).toContain('GRANT EXECUTE ON FUNCTION public.claim_team_with_pass(text, text, text) TO anon, authenticated');
   });
 });

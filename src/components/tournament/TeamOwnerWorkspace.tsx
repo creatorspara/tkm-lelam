@@ -2,7 +2,8 @@
 
 import * as React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Gavel, Users, Wallet, History, ListFilter, Radio, ShieldCheck } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Gavel, Users, Wallet, History, ListFilter, Radio, ShieldCheck, LogOut } from 'lucide-react';
 import type {
   TournamentRow,
   TeamRow,
@@ -28,6 +29,7 @@ import { auctionOutcomeBanner } from '@/brand/motion';
 export function TeamOwnerWorkspace({
   tournament,
   initialTeam,
+  managerName,
   initialAllTeams,
   initialAuction,
   initialLots,
@@ -36,12 +38,14 @@ export function TeamOwnerWorkspace({
 }: {
   tournament: TournamentRow;
   initialTeam: TeamRow;
+  managerName?: string | null;
   initialAllTeams: Array<Pick<TeamRow, 'id' | 'name' | 'short_code' | 'primary_color'>>;
   initialAuction: AuctionRow | null;
   initialLots: LotWithPlayer[];
   initialBids: BidRow[];
   initialPurchases: PurchaseRow[];
 }) {
+  const router = useRouter();
   const { pushToast } = useToast();
   const [activeTab, setActiveTab] = React.useState('bid');
   const [team, setTeam] = React.useState<TeamRow>(initialTeam);
@@ -186,12 +190,27 @@ export function TeamOwnerWorkspace({
                 {team.short_code}
               </div>
               <div>
-                <div className="flex items-center gap-2">
-                  <Badge variant="purple">Team Owner Desk</Badge>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="purple">Team Bidding Desk</Badge>
+                  {managerName && (
+                    <Badge variant="success">{managerName}</Badge>
+                  )}
                   <span className="inline-flex items-center gap-1 text-[11px] text-[#9292A3]">
                     <Radio className={connected ? 'h-3 w-3 text-[#27C98A]' : 'h-3 w-3 text-[#9292A3]'} />
                     {connected ? 'Live Sync' : 'Syncing'}
                   </span>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await fetch('/api/join/leave', { method: 'POST' });
+                      router.push('/join');
+                      router.refresh();
+                    }}
+                    className="inline-flex items-center gap-1 rounded-md border border-[#292936] bg-[#0A0A0F] px-2 py-0.5 text-[10px] font-medium text-[#9292A3] hover:text-[#F5F5F7] cursor-pointer"
+                  >
+                    <LogOut className="h-2.5 w-2.5" />
+                    Switch Team
+                  </button>
                 </div>
                 <h1 className="mt-1 text-xl font-bold text-[#F5F5F7] sm:text-2xl">
                   Welcome, {team.name}

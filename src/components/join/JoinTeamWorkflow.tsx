@@ -2,14 +2,13 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { KeyRound, ShieldCheck, CheckCircle2, ArrowRight, Users } from 'lucide-react';
+import { KeyRound, ShieldCheck, ArrowRight, Sparkles } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
 import { FormField, Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { useToast } from '@/components/ui/Toast';
 import { formatCurrencyINR } from '@/lib/utils';
-import { LoginForm, SignupForm } from '@/components/auth/AuthForms';
 
 interface ValidatedTeamPreview {
   normalizedCode: string;
@@ -35,16 +34,16 @@ export function JoinTeamWorkflow({
   authenticatedEmail,
 }: {
   initialCode?: string;
-  authenticatedEmail: string | null;
+  authenticatedEmail?: string | null;
 }) {
   const router = useRouter();
   const { pushToast } = useToast();
   const [code, setCode] = React.useState(initialCode);
+  const [managerName, setManagerName] = React.useState('');
   const [validating, setValidating] = React.useState(false);
   const [claiming, setClaiming] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [preview, setPreview] = React.useState<ValidatedTeamPreview | null>(null);
-  const [authMode, setAuthMode] = React.useState<'signup' | 'login'>('signup');
 
   const validateCode = React.useCallback(async (targetCode: string) => {
     setErrorMsg(null);
@@ -95,7 +94,8 @@ export function JoinTeamWorkflow({
     };
   }, [initialCode]);
 
-  const handleClaim = async () => {
+  const handleClaim = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     if (!preview) return;
     setClaiming(true);
     setErrorMsg(null);
@@ -103,17 +103,20 @@ export function JoinTeamWorkflow({
       const res = await fetch('/api/join/claim', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: preview.normalizedCode }),
+        body: JSON.stringify({
+          code: preview.normalizedCode,
+          managerName: managerName.trim() || undefined,
+        }),
       });
       const json = await res.json();
       if (!res.ok) {
-        setErrorMsg(json.error ?? 'Failed to claim team ownership.');
+        setErrorMsg(json.error ?? 'Failed to enter team auction desk.');
         return;
       }
       pushToast({
         tone: 'success',
         title: `Welcome, ${preview.team.name}!`,
-        description: 'Invitation code permanently consumed. Entering your auction desk.',
+        description: 'Invitation code verified. Entering your live bidding console.',
       });
       router.push(`/tournament/${json.result.tournament_slug}/team`);
       router.refresh();
@@ -127,12 +130,12 @@ export function JoinTeamWorkflow({
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="text-center space-y-2">
-        <Badge variant="purple">One-Time Team Invitation</Badge>
+        <Badge variant="purple">No Account Required · Instant Team Entry</Badge>
         <h1 className="text-2xl font-bold tracking-tight text-[#F5F5F7] sm:text-3xl">
-          Claim Your Team Ownership
+          Enter Auction with Team Code
         </h1>
         <p className="mx-auto max-w-xl text-sm text-[#9292A3]">
-          Enter the single-use invitation code issued by your Tournament Admin. Each franchise has exactly one verified owner account.
+          Teams joining the auction do not need to create an account or verify an email. Enter the single-use team code issued by your Tournament Admin to start bidding immediately.
         </p>
       </div>
 
@@ -163,7 +166,7 @@ export function JoinTeamWorkflow({
                 id="join-code-input"
                 value={code}
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
-                placeholder="TKM-7F4K-9M2P"
+                placeholder="TKM-REAL-2026"
                 className="font-mono uppercase tracking-wider"
                 required
               />
@@ -208,7 +211,7 @@ export function JoinTeamWorkflow({
                     <h3 className="text-base font-bold text-[#F5F5F7]">{preview.team.name}</h3>
                   </div>
                 </div>
-                <Badge variant="success">Unclaimed Team</Badge>
+                <Badge variant="success">Ready to Enter</Badge>
               </div>
 
               <div className="grid grid-cols-2 gap-3 border-t border-[#292936] pt-3 text-xs">
@@ -230,77 +233,60 @@ export function JoinTeamWorkflow({
         </CardContent>
       </Card>
 
-      {/* Step 2: Account Verification & Claim */}
+      {/* Step 2: Instant Passwordless Entry */}
       {preview && (
         <Card>
           <CardHeader>
             <div>
               <CardTitle className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-[#6C4DFF]" />
-                Step 2 · Verify Owner Identity &amp; Claim
+                <ShieldCheck className="h-4 w-4 text-[#27C98A]" />
+                Step 2 · Instant Team Pass (No Account Needed)
               </CardTitle>
               <CardDescription>
-                Claiming permanently consumes this code and links your verified account to {preview.team.name}.
+                Entering consumes this one-time code and issues a secure bidding pass on this device for {preview.team.name}.
               </CardDescription>
             </div>
+            <Badge variant="purple" className="gap-1">
+              <Sparkles className="h-3 w-3" /> Guest Bidding Pass
+            </Badge>
           </CardHeader>
-          <CardContent className="space-y-4">
-            {authenticatedEmail ? (
+          <CardContent>
+            <form onSubmit={handleClaim} className="space-y-4">
+              <FormField
+                id="team-manager-name"
+                label="Captain / Representative Name (Optional)"
+                hint={
+                  authenticatedEmail
+                    ? `Active session detected (${authenticatedEmail}) — optional.`
+                    : 'Shown on your bidding desk only. No email or password required.'
+                }
+              >
+                <Input
+                  id="team-manager-name"
+                  value={managerName}
+                  onChange={(e) => setManagerName(e.target.value)}
+                  placeholder={`e.g. ${preview.team.name} Captain`}
+                  maxLength={60}
+                />
+              </FormField>
+
               <div className="flex flex-col items-start justify-between gap-4 rounded-xl border border-[#292936] bg-[#0A0A0F] p-5 sm:flex-row sm:items-center">
-                <div className="flex items-center gap-3">
-                  <CheckCircle2 className="h-5 w-5 text-[#27C98A]" />
-                  <div>
-                    <p className="text-xs text-[#9292A3]">Signed in as</p>
-                    <p className="text-sm font-semibold text-[#F5F5F7]">{authenticatedEmail}</p>
-                  </div>
+                <div className="space-y-0.5 text-xs text-[#9292A3]">
+                  <p className="font-semibold text-[#F5F5F7]">
+                    Ready to bid for {preview.team.name}
+                  </p>
+                  <p>Code {preview.normalizedCode} locks this device as the active team desk.</p>
                 </div>
                 <Button
+                  type="submit"
                   size="lg"
                   isLoading={claiming}
-                  onClick={handleClaim}
                   rightIcon={<ArrowRight className="h-4 w-4" />}
                 >
-                  Claim {preview.team.name}
+                  Enter Auction Room
                 </Button>
               </div>
-            ) : (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between rounded-xl border border-[#292936] bg-[#0A0A0F] px-4 py-3 text-xs">
-                  <span className="inline-flex items-center gap-2 text-[#9292A3]">
-                    <Users className="h-4 w-4 text-[#A78BFA]" />
-                    Create or sign in to your verified account to claim this team.
-                  </span>
-                  <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      variant={authMode === 'signup' ? 'primary' : 'ghost'}
-                      onClick={() => setAuthMode('signup')}
-                    >
-                      New Account
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant={authMode === 'login' ? 'primary' : 'ghost'}
-                      onClick={() => setAuthMode('login')}
-                    >
-                      Sign In
-                    </Button>
-                  </div>
-                </div>
-                <div className="flex justify-center">
-                  {authMode === 'signup' ? (
-                    <SignupForm
-                      nextPath={`/join?code=${encodeURIComponent(preview.normalizedCode)}`}
-                      onSignedUp={() => router.refresh()}
-                    />
-                  ) : (
-                    <LoginForm
-                      nextPath={`/join?code=${encodeURIComponent(preview.normalizedCode)}`}
-                    />
-                  )}
-                </div>
-              </div>
-            )}
+            </form>
           </CardContent>
         </Card>
       )}

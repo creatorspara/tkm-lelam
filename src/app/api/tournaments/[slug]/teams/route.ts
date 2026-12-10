@@ -102,6 +102,10 @@ export async function PATCH(
       .from('team_members')
       .update({ is_active: false, revoked_at: new Date().toISOString() })
       .eq('team_id', teamId);
+    await guard.adminClient
+      .from('team_pass_sessions')
+      .delete()
+      .eq('team_id', teamId);
   } else if (action === 'suspend') {
     await guard.adminClient.from('teams').update({ status: 'suspended' }).eq('id', teamId);
   } else if (action === 'activate') {

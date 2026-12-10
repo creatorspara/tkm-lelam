@@ -1,7 +1,12 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { createSupabasePublicClient } from '@/lib/supabase/public';
 import { createSupabasePrivilegedClient } from '@/lib/supabase/admin';
+import {
+  getVerifiedTeamPassFromCookies,
+  hashTeamPassToken,
+} from '@/lib/auth/team-pass';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 
 const BidSchema = z.object({
@@ -13,22 +18,30 @@ export async function POST(
   context: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await context.params;
-  const supabase = await createSupabaseServerClient();
+  const supabase = (await createSupabaseServerClient()) ?? createSupabasePublicClient();
   const admin = await createSupabasePrivilegedClient();
   if (!supabase || !admin) {
     return NextResponse.json({ error: 'Supabase not configured.' }, { status: 503 });
   }
 
+  const teamPass = await getVerifiedTeamPassFromCookies();
+  const hasPassForSlug = teamPass && teamPass.tournamentSlug === slug;
+
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
 
-  if (!user) {
-    return NextResponse.json({ error: 'Authentication required to bid.' }, { status: 401 });
+  if (!hasPassForSlug && !user) {
+    return NextResponse.json(
+      { error: 'Team code pass required to place bids. Enter your team code at /join.' },
+      { status: 401 }
+    );
   }
 
-  // Per-user per-tournament rate limiting to prevent bid spam
-  const rl = checkRateLimit(`bid:${slug}:${user.id}`, 12, 10_000);
+  const rateKey = hasPassForSlug
+    ? `bid:${slug}:team:${teamPass.teamId}`
+    : `bid:${slug}:user:${user!.id}`;
+  const rl = checkRateLimit(rateKey, 12, 10_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { error: 'Bid rate limit reached. Slow down slightly.' },
@@ -62,10 +75,17 @@ export async function POST(
     return NextResponse.json({ error: 'Auction not initialized.' }, { status: 404 });
   }
 
-  const { data, error } = await supabase.rpc('place_auction_bid', {
-    p_auction_id: auction.id,
-    p_amount: parsed.data.amount,
-  });
+  const { data, error } = hasPassForSlug
+    ? await supabase.rpc('place_auction_bid_with_pass', {
+        p_auction_id: auction.id,
+        p_team_id: teamPass.teamId,
+        p_pass_token_hash: hashTeamPassToken(teamPass.passToken),
+        p_amount: parsed.data.amount,
+      })
+    : await supabase.rpc('place_auction_bid', {
+        p_auction_id: auction.id,
+        p_amount: parsed.data.amount,
+      });
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });

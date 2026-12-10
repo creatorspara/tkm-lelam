@@ -64,9 +64,15 @@ function NavLinks({
 export function SiteHeader({
   userEmail,
   platformRole,
+  activeTeamPass,
 }: {
   userEmail?: string | null;
   platformRole?: 'super_admin' | 'user' | null;
+  activeTeamPass?: {
+    tournamentSlug: string;
+    teamName: string;
+    shortCode: string;
+  } | null;
 }) {
   const [mobileOpen, setMobileOpen] = React.useState(false);
 
@@ -102,6 +108,13 @@ export function SiteHeader({
 
         {/* Right Actions */}
         <div className="hidden md:flex items-center gap-2.5">
+          {activeTeamPass && (
+            <Link href={`/tournament/${activeTeamPass.tournamentSlug}/team`}>
+              <Button variant="success" size="sm">
+                Bid: {activeTeamPass.shortCode}
+              </Button>
+            </Link>
+          )}
           {userEmail ? (
             <>
               <Link href="/dashboard">
@@ -171,6 +184,16 @@ export function SiteHeader({
             </Link>
           )}
           <div className="pt-3 border-t border-[#292936] flex flex-col gap-2">
+            {activeTeamPass && (
+              <Link
+                href={`/tournament/${activeTeamPass.tournamentSlug}/team`}
+                onClick={() => setMobileOpen(false)}
+              >
+                <Button variant="success" className="w-full">
+                  Open Bidding Desk ({activeTeamPass.teamName})
+                </Button>
+              </Link>
+            )}
             {userEmail ? (
               <>
                 <Link href="/dashboard" onClick={() => setMobileOpen(false)}>

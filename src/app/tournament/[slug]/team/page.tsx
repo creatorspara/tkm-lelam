@@ -1,10 +1,14 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
 import { SiteHeaderServer } from '@/components/layout/SiteHeaderServer';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { getAuthSessionContext } from '@/lib/auth/session';
+import {
+  getVerifiedTeamPassFromCookies,
+  hashTeamPassToken,
+} from '@/lib/auth/team-pass';
 import { createSupabasePrivilegedClient } from '@/lib/supabase/admin';
+import { createSupabasePublicClient } from '@/lib/supabase/public';
 import { TeamOwnerWorkspace } from '@/components/tournament/TeamOwnerWorkspace';
 import type { LotWithPlayer } from '@/components/auction/AuctioneerConsole';
 import { EmptyState, Skeleton } from '@/components/ui/States';
@@ -23,20 +27,21 @@ async function TeamWorkspaceLoader({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const session = await getAuthSessionContext();
+  const [session, teamPass] = await Promise.all([
+    getAuthSessionContext(),
+    getVerifiedTeamPassFromCookies(),
+  ]);
+
   if (!session.configured) {
     return (
       <EmptyState
         title="Supabase Not Configured"
-        description="Configure Supabase environment variables to access the Team Owner console."
+        description="Configure Supabase environment variables to access the Team Bidding console."
       />
     );
   }
-  if (!session.user) {
-    redirect(`/login?next=/tournament/${slug}/team`);
-  }
 
-  const admin = await createSupabasePrivilegedClient();
+  const admin = (await createSupabasePrivilegedClient()) ?? createSupabasePublicClient();
   if (!admin) {
     return <EmptyState title="Supabase Client Unavailable" description="Configure Supabase environment variables." />;
   }
@@ -52,25 +57,54 @@ async function TeamWorkspaceLoader({
       <EmptyState
         title="Tournament Unavailable"
         description="This tournament does not exist or has been suspended."
-        action={<Link href="/dashboard"><Button variant="secondary">Back to Dashboard</Button></Link>}
+        action={<Link href="/tournaments"><Button variant="secondary">Browse Tournaments</Button></Link>}
       />
     );
   }
 
-  const { data: myTeam } = await admin
-    .from('teams')
-    .select('*')
-    .eq('tournament_id', tournament.id)
-    .eq('owner_user_id', session.user.id)
-    .eq('status', 'active')
-    .maybeSingle();
+  let myTeam: TeamRow | null = null;
+  let managerName: string | null = null;
+
+  // 1. Passwordless Team Pass Cookie (preferred fast auction desk entry)
+  if (teamPass && teamPass.tournamentSlug === slug) {
+    const { data: passVerification } = await admin.rpc('verify_team_pass', {
+      p_tournament_slug: slug,
+      p_team_id: teamPass.teamId,
+      p_pass_token_hash: hashTeamPassToken(teamPass.passToken),
+    });
+
+    const verified = passVerification as {
+      team?: TeamRow;
+      manager_name?: string | null;
+    } | null;
+
+    if (verified?.team) {
+      myTeam = verified.team;
+      managerName = verified.manager_name ?? teamPass.managerName;
+    }
+  }
+
+  // 2. Fallback to authenticated owner account if linked
+  if (!myTeam && session.user) {
+    const { data: ownedTeam } = await admin
+      .from('teams')
+      .select('*')
+      .eq('tournament_id', tournament.id)
+      .eq('owner_user_id', session.user.id)
+      .eq('status', 'active')
+      .maybeSingle();
+
+    if (ownedTeam) {
+      myTeam = ownedTeam as TeamRow;
+    }
+  }
 
   if (!myTeam) {
     return (
       <EmptyState
-        title="No Active Team Owned in This Tournament"
-        description="Claim your franchise using a single-use invitation code from the Tournament Admin."
-        action={<Link href="/join"><Button>Claim Team Code</Button></Link>}
+        title="Enter Your Team Code to Bid"
+        description="No account is needed to bid at this auction. Enter the single-use invitation code issued by your Tournament Admin to open your team desk."
+        action={<Link href="/join"><Button>Enter Team Code (No Account Needed)</Button></Link>}
       />
     );
   }
@@ -84,7 +118,7 @@ async function TeamWorkspaceLoader({
   ] = await Promise.all([
     admin
       .from('teams')
-      .select('id, name, short_code, primary_color')
+      .select('id, name, short_code, primary_color, remaining_purse, initial_purse')
       .eq('tournament_id', tournament.id),
     admin.from('auctions').select('*').eq('tournament_id', tournament.id).maybeSingle(),
     admin
@@ -108,7 +142,8 @@ async function TeamWorkspaceLoader({
   return (
     <TeamOwnerWorkspace
       tournament={tournament as TournamentRow}
-      initialTeam={myTeam as TeamRow}
+      initialTeam={myTeam}
+      managerName={managerName}
       initialAllTeams={(allTeams as Array<Pick<TeamRow, 'id' | 'name' | 'short_code' | 'primary_color'>>) ?? []}
       initialAuction={(auction as AuctionRow | null) ?? null}
       initialLots={(lots as unknown as LotWithPlayer[]) ?? []}

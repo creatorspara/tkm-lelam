@@ -41,7 +41,7 @@ describe('Team Join Greeting & Team Owner Welcome Banner', () => {
       )
     );
 
-    render(<JoinTeamWorkflow authenticatedEmail="owner@tkmce.ac.in" />);
+    render(<JoinTeamWorkflow authenticatedEmail={null} />);
 
     const input = screen.getByLabelText(/Invitation Code/i);
     fireEvent.change(input, { target: { value: 'TKM-REAL-2026' } });
@@ -49,6 +49,7 @@ describe('Team Join Greeting & Team Owner Welcome Banner', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Welcome, Real Madrid')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Enter Auction Room/i })).toBeInTheDocument();
     });
   });
 
