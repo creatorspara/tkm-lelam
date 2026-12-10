@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Sora, Noto_Sans_Malayalam, JetBrains_Mono } from 'next/font/google';
+import { Sora, Noto_Sans_Malayalam, JetBrains_Mono, Black_Ops_One } from 'next/font/google';
 import { MotionConfig } from 'motion/react';
 import { ToastProvider } from '@/components/ui/Toast';
 import { PRODUCT_BRAND } from '@/brand/tokens';
@@ -26,6 +26,13 @@ const jetbrainsMono = JetBrains_Mono({
   display: 'swap',
 });
 
+const blackOpsOne = Black_Ops_One({
+  variable: '--font-stencil',
+  subsets: ['latin'],
+  weight: ['400'],
+  display: 'swap',
+});
+
 export const metadata: Metadata = {
   title: {
     default: `${PRODUCT_BRAND.name} (${PRODUCT_BRAND.malayalamName}) — ${PRODUCT_BRAND.subtitle}`,
@@ -46,7 +53,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${sora.variable} ${notoMalayalam.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      className={`${sora.variable} ${notoMalayalam.variable} ${jetbrainsMono.variable} ${blackOpsOne.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-[#0A0A0F] text-[#F5F5F7]">
         <a

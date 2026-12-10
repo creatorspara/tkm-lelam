@@ -48,6 +48,7 @@
   --font-sans: var(--font-sora), "Noto Sans Malayalam", system-ui, -apple-system, sans-serif;
   --font-malayalam: var(--font-malayalam), var(--font-sora), sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-stencil: var(--font-stencil), var(--font-sora), Impact, sans-serif;
 }
 
 html {
@@ -73,6 +74,10 @@ body {
 
 .font-malayalam {
   font-family: var(--font-malayalam);
+}
+
+.font-card-stencil {
+  font-family: var(--font-stencil);
 }
 
 /* Pitch Geometry subtle background grid */

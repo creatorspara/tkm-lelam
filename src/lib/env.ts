@@ -55,17 +55,30 @@ export interface BackblazeB2Config {
   publicBaseUrl?: string;
 }
 
+function cleanEnvValue(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  let trimmed = value.trim();
+  if (
+    trimmed.length >= 2 &&
+    ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+      (trimmed.startsWith("'") && trimmed.endsWith("'")))
+  ) {
+    trimmed = trimmed.slice(1, -1).trim();
+  }
+  return trimmed || undefined;
+}
+
 export function getBackblazeB2Config(): BackblazeB2Config {
   const rawEndpoint =
-    process.env.B2_S3_ENDPOINT || 'https://s3.ca-east-006.backblazeb2.com';
+    cleanEnvValue(process.env.B2_S3_ENDPOINT) || 'https://s3.ca-east-006.backblazeb2.com';
   const endpoint = rawEndpoint.startsWith('http')
     ? rawEndpoint.replace(/\/$/, '')
     : `https://${rawEndpoint.replace(/\/$/, '')}`;
-  const region = process.env.B2_REGION || 'ca-east-006';
-  const bucketName = process.env.B2_BUCKET_NAME || 'tkm-lelam';
-  const keyId = process.env.B2_KEY_ID;
-  const applicationKey = process.env.B2_APPLICATION_KEY;
-  const publicBaseUrl = process.env.B2_PUBLIC_BASE_URL?.replace(/\/$/, '');
+  const region = cleanEnvValue(process.env.B2_REGION) || 'ca-east-006';
+  const bucketName = cleanEnvValue(process.env.B2_BUCKET_NAME) || 'tkm-lelam';
+  const keyId = cleanEnvValue(process.env.B2_KEY_ID);
+  const applicationKey = cleanEnvValue(process.env.B2_APPLICATION_KEY);
+  const publicBaseUrl = cleanEnvValue(process.env.B2_PUBLIC_BASE_URL)?.replace(/\/$/, '');
 
   return {
     configured: Boolean(keyId && applicationKey && bucketName && endpoint),

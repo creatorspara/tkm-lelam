@@ -2,15 +2,22 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Upload, CheckCircle2, UserPlus, Sparkles } from 'lucide-react';
+import { Upload, CheckCircle2, UserPlus, Sparkles, Download } from 'lucide-react';
 import { compressImageFileInBrowser } from '@/lib/utils/client-image-compress';
-import { PlayerCard } from '@/components/cards/PlayerCard';
+import { PlayerCard, type PlayerCardData } from '@/components/cards/PlayerCard';
+import { downloadPlayerCardPng } from '@/lib/cards/canvas-card-exporter';
+import { PLAYER_CARD_THEMES, type PlayerCardThemeId } from '@/brand/tokens';
+import {
+  CARD_BACKGROUND_PRESETS,
+  THEME_DEFAULT_BACKGROUND,
+  type CardBackgroundPresetId,
+} from '@/lib/cards/card-presets';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
 import { FormField, Input, Select } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { useToast } from '@/components/ui/Toast';
-import { formatCurrencyINR } from '@/lib/utils';
+import { cn, formatCurrencyINR } from '@/lib/utils';
 
 const POSITIONS = [
   { id: 'GK', label: 'GK · Goalkeeper' },
@@ -44,6 +51,9 @@ export function PlayerSelfRegisterForm({
 
   const [photoFile, setPhotoFile] = React.useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
+  const [previewTheme, setPreviewTheme] = React.useState<PlayerCardThemeId>('tournament_edition');
+  const [bgPreset, setBgPreset] = React.useState<CardBackgroundPresetId>('epic_stadium');
+  const [downloadingCard, setDownloadingCard] = React.useState(false);
   const [compressing, setCompressing] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
@@ -120,6 +130,38 @@ export function PlayerSelfRegisterForm({
     }
   };
 
+  const previewPlayer: PlayerCardData = {
+    id: submittedPlayer ? 'registered-preview' : 'live-reg-preview',
+    fullName: fullName.trim() || 'Your Name',
+    department,
+    academicYear,
+    jerseyNumber: Number(jerseyNumber) || 10,
+    position,
+    basePrice: tournament.base_price_default,
+    photoUrl: submittedPlayer?.photo_original_url || previewUrl,
+    stats: {
+      pac: Number(pac) || undefined,
+      sho: Number(sho) || undefined,
+      dri: Number(dri) || undefined,
+      phy: Number(phy) || undefined,
+    },
+    tournamentName: tournament.name,
+    status: 'in_pool',
+  };
+
+  const handleDownloadPreviewCard = async () => {
+    setDownloadingCard(true);
+    try {
+      await downloadPlayerCardPng({
+        player: previewPlayer,
+        theme: previewTheme,
+        customization: { backgroundPreset: bgPreset, showFrame: true },
+      });
+    } finally {
+      setDownloadingCard(false);
+    }
+  };
+
   if (submittedPlayer) {
     return (
       <Card className="mx-auto max-w-xl border-[#27C98A]/45 bg-[#12121A]">
@@ -142,29 +184,22 @@ export function PlayerSelfRegisterForm({
           <div className="flex justify-center">
             <PlayerCard
               size="sm"
-              theme="classic_purple"
-              player={{
-                id: 'registered-preview',
-                fullName,
-                department,
-                academicYear,
-                jerseyNumber: Number(jerseyNumber) || 10,
-                position,
-                basePrice: tournament.base_price_default,
-                photoUrl: submittedPlayer.photo_original_url || previewUrl,
-                stats: {
-                  pac: Number(pac) || undefined,
-                  sho: Number(sho) || undefined,
-                  dri: Number(dri) || undefined,
-                  phy: Number(phy) || undefined,
-                },
-                tournamentName: tournament.name,
-                status: 'in_pool',
-              }}
+              theme={previewTheme}
+              customization={{ backgroundPreset: bgPreset }}
+              player={previewPlayer}
             />
           </div>
 
           <div className="flex flex-wrap justify-center gap-3 pt-2">
+            <Button
+              type="button"
+              variant="success"
+              isLoading={downloadingCard}
+              leftIcon={<Download className="h-4 w-4" />}
+              onClick={handleDownloadPreviewCard}
+            >
+              Download Card PNG
+            </Button>
             <Link href={`/tournaments/${tournament.slug}`}>
               <Button variant="secondary">View Tournament Pool</Button>
             </Link>
@@ -358,27 +393,68 @@ export function PlayerSelfRegisterForm({
         </div>
         <PlayerCard
           size="lg"
-          theme="classic_purple"
+          theme={previewTheme}
+          customization={{ backgroundPreset: bgPreset }}
           interactive={false}
-          player={{
-            id: 'live-reg-preview',
-            fullName: fullName.trim() || 'Your Name',
-            department,
-            academicYear,
-            jerseyNumber: Number(jerseyNumber) || 10,
-            position,
-            basePrice: tournament.base_price_default,
-            photoUrl: previewUrl,
-            stats: {
-              pac: Number(pac) || undefined,
-              sho: Number(sho) || undefined,
-              dri: Number(dri) || undefined,
-              phy: Number(phy) || undefined,
-            },
-            tournamentName: tournament.name,
-            status: 'in_pool',
-          }}
+          player={previewPlayer}
         />
+
+        <div className="flex flex-wrap justify-center gap-1.5">
+          {(Object.keys(PLAYER_CARD_THEMES) as PlayerCardThemeId[]).map((tid) => (
+            <button
+              key={tid}
+              type="button"
+              onClick={() => {
+                setPreviewTheme(tid);
+                setBgPreset(THEME_DEFAULT_BACKGROUND[tid]);
+              }}
+              className={cn(
+                'rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer',
+                previewTheme === tid
+                  ? 'border-[#6C4DFF] bg-[#6C4DFF]/20 text-[#D1C4FF]'
+                  : 'border-[#292936] bg-[#0A0A0F] text-[#9292A3] hover:text-[#F5F5F7]'
+              )}
+            >
+              {PLAYER_CARD_THEMES[tid].label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap justify-center gap-1.5">
+          {(Object.keys(CARD_BACKGROUND_PRESETS) as CardBackgroundPresetId[]).map((bid) => (
+            <button
+              key={bid}
+              type="button"
+              onClick={() => setBgPreset(bid)}
+              className={cn(
+                'rounded-md border px-2 py-0.5 text-[10px] font-medium transition cursor-pointer',
+                bgPreset === bid
+                  ? 'border-[#A78BFA] bg-[#191923] text-[#F5F5F7]'
+                  : 'border-[#292936] bg-[#0A0A0F] text-[#9292A3]'
+              )}
+            >
+              {CARD_BACKGROUND_PRESETS[bid].label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            isLoading={downloadingCard}
+            leftIcon={<Download className="h-3.5 w-3.5" />}
+            onClick={handleDownloadPreviewCard}
+          >
+            Download PNG
+          </Button>
+          <Link href="/card-creator">
+            <Button type="button" variant="outline" size="sm">
+              Open Full Studio
+            </Button>
+          </Link>
+        </div>
       </div>
     </div>
   );

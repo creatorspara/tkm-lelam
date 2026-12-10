@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { TkmLelamLogo } from '@/components/brand/TkmLelamLogo';
 import { EquipoKromiumLogo } from '@/components/brand/EquipoKromiumLogo';
 import { PlayerCard } from '@/components/cards/PlayerCard';
+import { computeOverallRating, computeStarRating } from '@/lib/cards/card-presets';
 import { PRODUCT_BRAND, DEVELOPER_BRAND } from '@/brand/tokens';
 
 describe('Dual Brand Identity & Player Card Components', () => {
@@ -52,5 +53,33 @@ describe('Dual Brand Identity & Player Card Components', () => {
 
     rerender(<PlayerCard player={basePlayer} theme="tournament_edition" />);
     expect(screen.getByText('Kaira Dagha')).toBeInTheDocument();
+  });
+
+  it('computes eFootball-style overall rating and star tier accurately', () => {
+    expect(computeOverallRating({ pac: 90, sho: 92, dri: 90, phy: 88 })).toBe(90);
+    expect(computeStarRating(90)).toBe(5);
+    expect(computeStarRating(85)).toBe(4);
+    expect(computeStarRating(76)).toBe(3);
+
+    render(
+      <PlayerCard
+        player={{
+          id: 'p-studio',
+          fullName: 'RONALDO',
+          department: 'MECH',
+          academicYear: 'S7 B.Tech',
+          jerseyNumber: 7,
+          position: 'CF',
+          basePrice: 15000,
+          ovr: 94,
+          stars: 5,
+        }}
+        theme="tournament_edition"
+        customization={{ backgroundPreset: 'epic_stadium', showFrame: true }}
+      />
+    );
+    expect(screen.getByText('94')).toBeInTheDocument();
+    expect(screen.getByText('CF')).toBeInTheDocument();
+    expect(screen.getByText('RONALDO')).toBeInTheDocument();
   });
 });

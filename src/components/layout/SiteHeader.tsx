@@ -3,13 +3,14 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Menu, X, Gavel, Trophy, KeyRound, ShieldCheck, Palette, LogIn } from 'lucide-react';
+import { Menu, X, Gavel, Trophy, KeyRound, ShieldCheck, Palette, LogIn, Sparkles } from 'lucide-react';
 import { TkmLelamLogo } from '@/components/brand/TkmLelamLogo';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
 
 const NAV_LINKS = [
   { href: '/tournaments', label: 'Tournaments', icon: Trophy },
+  { href: '/card-creator', label: 'Card Creator', icon: Sparkles },
   { href: '/join', label: 'Join Team', icon: KeyRound },
   { href: '/brand', label: 'Brand Kit', icon: Palette },
   { href: '/about', label: 'About', icon: Gavel },

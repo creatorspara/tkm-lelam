@@ -3,7 +3,14 @@ import { type NextRequest } from 'next/server';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { createSupabasePublicClient } from '@/lib/supabase/public';
 import { resolveImageUrlForCardRenderer } from '@/lib/services/object-storage';
-import { PLAYER_CARD_THEMES, type PlayerCardThemeId } from '@/brand/tokens';
+import type { PlayerCardThemeId } from '@/brand/tokens';
+import {
+  CARD_BACKGROUND_PRESETS,
+  THEME_DEFAULT_BACKGROUND,
+  THEME_FRAME_COLORS,
+  computeOverallRating,
+  computeStarRating,
+} from '@/lib/cards/card-presets';
 import { formatCurrencyINR } from '@/lib/utils';
 
 export async function GET(
@@ -39,65 +46,73 @@ export async function GET(
     stats: Record<string, number> | null;
   };
   const tournament = card.tournaments as { name: string; season: string } | null;
-  const theme = PLAYER_CARD_THEMES[(card.theme as PlayerCardThemeId) || 'classic_purple'];
+  const themeId = ((card.theme as PlayerCardThemeId) || 'classic_purple');
+  const frameColors = THEME_FRAME_COLORS[themeId] ?? THEME_FRAME_COLORS.classic_purple;
+  const bgPreset =
+    CARD_BACKGROUND_PRESETS[THEME_DEFAULT_BACKGROUND[themeId] ?? 'violet_prism'];
+
   const rawPhoto = player.photo_cutout_url || player.photo_original_url;
   const photo = await resolveImageUrlForCardRenderer(rawPhoto);
   const stats = player.stats ?? {};
+  const ovr = computeOverallRating(stats);
+  const stars = computeStarRating(ovr);
 
   return new ImageResponse(
     (
       <div
         style={{
-          width: '640px',
-          height: '900px',
+          width: '720px',
+          height: '1020px',
           display: 'flex',
           flexDirection: 'column',
-          justifyContent: 'space-between',
-          padding: '36px',
-          background: theme.frameGradient,
-          border: `4px solid ${theme.borderColor}`,
-          borderRadius: '32px',
+          position: 'relative',
+          background: frameColors.frameOuterBg,
+          borderRadius: '42px',
+          border: `7px solid ${frameColors.bevelPrimary}`,
           color: '#F5F5F7',
           fontFamily: 'sans-serif',
+          overflow: 'hidden',
+          padding: '44px',
         }}
       >
-        {/* Top Brand & Position */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <span style={{ fontSize: 18, fontWeight: 800, letterSpacing: '0.16em', color: '#D1C4FF' }}>
-              TKM LELAM
-            </span>
-            <span style={{ fontSize: 12, color: '#9292A3', marginTop: 4 }}>
-              {tournament?.name ?? 'TKM TOURNAMENT'} · {tournament?.season ?? '2026'}
-            </span>
-          </div>
-          <div
-            style={{
-              display: 'flex',
-              padding: '10px 18px',
-              borderRadius: '12px',
-              backgroundColor: theme.badgeBg,
-              color: theme.secondaryAccent,
-              fontSize: 20,
-              fontWeight: 800,
-            }}
-          >
-            {player.position} · #{player.jersey_number}
-          </div>
-        </div>
+        {/* Top corner emerald/accent bars */}
+        <div
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: '28px',
+            width: '150px',
+            height: '8px',
+            background: frameColors.cornerAccent,
+            display: 'flex',
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            top: 0,
+            right: '28px',
+            width: '150px',
+            height: '8px',
+            background: frameColors.cornerAccent,
+            display: 'flex',
+          }}
+        />
 
-        {/* Portrait Box */}
+        {/* Framed Stadium Portrait Window (240:340 matching geometry) */}
         <div
           style={{
             display: 'flex',
-            height: '440px',
+            position: 'relative',
             width: '100%',
-            alignItems: 'center',
-            justifyContent: 'center',
-            borderRadius: '24px',
-            backgroundColor: 'rgba(10,10,15,0.72)',
-            border: '2px solid rgba(255,255,255,0.1)',
+            height: '580px',
+            marginTop: '14px',
+            borderRadius: '10px',
+            border: `5px solid ${frameColors.bevelPrimary}`,
+            background: `radial-gradient(circle at 50% 35%, ${bgPreset.canvasStops[0]} 0%, ${bgPreset.canvasStops[1]} 48%, ${bgPreset.canvasStops[2]} 100%)`,
             overflow: 'hidden',
+            alignItems: 'flex-end',
+            justifyContent: 'center',
           }}
         >
           {photo ? (
@@ -108,60 +123,221 @@ export async function GET(
               style={{ width: '100%', height: '100%', objectFit: 'contain' }}
             />
           ) : (
-            <div style={{ display: 'flex', fontSize: 96, fontWeight: 800, color: theme.accentColor }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '100%',
+                height: '100%',
+                fontSize: 132,
+                fontWeight: 900,
+                color: 'rgba(255,255,255,0.22)',
+              }}
+            >
               #{player.jersey_number}
             </div>
           )}
-        </div>
 
-        {/* Identity & Price */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', borderBottom: '2px solid rgba(255,255,255,0.12)', paddingBottom: '14px' }}>
-            <span style={{ fontSize: 38, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '-0.02em' }}>
+          {/* Top-Left OVR + Position Stack */}
+          <div
+            style={{
+              position: 'absolute',
+              top: '14px',
+              left: '20px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+            }}
+          >
+            <span
+              style={{
+                fontSize: 92,
+                fontWeight: 900,
+                lineHeight: 0.9,
+                color: '#FFFFFF',
+                textShadow: '0 4px 12px rgba(0,0,0,0.9)',
+              }}
+            >
+              {ovr}
+            </span>
+            <span
+              style={{
+                fontSize: 34,
+                fontWeight: 800,
+                marginTop: '6px',
+                color: '#FFFFFF',
+                letterSpacing: '0.08em',
+              }}
+            >
+              {player.position}
+            </span>
+          </div>
+
+          {/* Lower-Portrait Bold Nameplate */}
+          <div
+            style={{
+              position: 'absolute',
+              bottom: '12px',
+              left: 0,
+              right: 0,
+              display: 'flex',
+              justifyContent: 'center',
+              paddingLeft: '20px',
+              paddingRight: '20px',
+            }}
+          >
+            <span
+              style={{
+                fontSize: 54,
+                fontWeight: 900,
+                color: '#FFFFFF',
+                textTransform: 'uppercase',
+                letterSpacing: '0.03em',
+                textShadow: '0 4px 14px rgba(0,0,0,0.95)',
+              }}
+            >
               {player.full_name}
             </span>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8, fontSize: 20, color: '#9292A3' }}>
-              <span style={{ color: '#D1C4FF', fontWeight: 700 }}>{player.department}</span>
-              <span>{player.academic_year}</span>
-            </div>
+          </div>
+        </div>
+
+        {/* Lower Filigree Metadata + Stats Band */}
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            marginTop: '22px',
+            borderTop: `3px solid ${frameColors.filigreeColor}`,
+            borderBottom: `3px solid ${frameColors.filigreeColor}`,
+            paddingTop: '14px',
+            paddingBottom: '14px',
+            gap: '12px',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              fontSize: 22,
+            }}
+          >
+            <span style={{ color: '#D1C4FF', fontWeight: 800 }}>
+              {player.department} · {player.academic_year}
+            </span>
+            <span style={{ color: '#F5F5F7', fontWeight: 700 }}>
+              {player.position} · #{player.jersey_number}
+            </span>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <span style={{ fontSize: 13, color: '#9292A3', textTransform: 'uppercase' }}>Base Price</span>
-              <span style={{ fontSize: 28, fontWeight: 800 }}>{formatCurrencyINR(player.base_price)}</span>
-            </div>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              fontSize: 26,
+            }}
+          >
+            <span style={{ fontWeight: 800 }}>
+              BASE {formatCurrencyINR(player.base_price)}
+            </span>
             {player.sold_price ? (
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-                <span style={{ fontSize: 13, color: '#27C98A', textTransform: 'uppercase' }}>Sold Price</span>
-                <span style={{ fontSize: 28, fontWeight: 800, color: '#27C98A' }}>
-                  {formatCurrencyINR(player.sold_price)}
-                </span>
-              </div>
-            ) : null}
+              <span style={{ fontWeight: 800, color: '#27C98A' }}>
+                SOLD {formatCurrencyINR(player.sold_price)}
+              </span>
+            ) : (
+              <span style={{ color: '#9292A3', fontSize: 20 }}>
+                {tournament?.name ?? 'TKM LELAM'}
+              </span>
+            )}
           </div>
 
-          {/* Stats row */}
           <div
             style={{
               display: 'flex',
               justifyContent: 'space-around',
-              borderRadius: '14px',
-              backgroundColor: 'rgba(10,10,15,0.65)',
-              border: '1px solid rgba(255,255,255,0.1)',
-              padding: '12px',
+              borderTop: '1px solid rgba(255,255,255,0.14)',
+              paddingTop: '10px',
             }}
           >
             {(['pac', 'sho', 'dri', 'phy'] as const).map((k) => (
-              <div key={k} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                <span style={{ fontSize: 12, color: '#9292A3', textTransform: 'uppercase' }}>{k}</span>
-                <span style={{ fontSize: 22, fontWeight: 800 }}>{stats[k] ?? '--'}</span>
+              <div
+                key={k}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                }}
+              >
+                <span style={{ fontSize: 16, color: '#9292A3', textTransform: 'uppercase' }}>
+                  {k}
+                </span>
+                <span style={{ fontSize: 26, fontWeight: 900 }}>{stats[k] ?? '--'}</span>
               </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Stepped Bottom Pedestal Badges & 5 Stars */}
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginTop: 'auto',
+            paddingTop: '14px',
+            gap: '10px',
+          }}
+        >
+          <div style={{ display: 'flex', gap: '24px', alignItems: 'center' }}>
+            <div
+              style={{
+                display: 'flex',
+                width: '54px',
+                height: '54px',
+                borderRadius: '14px',
+                border: `4px solid ${frameColors.hexPrimary}`,
+                background: frameColors.pedestalBg,
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: 26,
+                fontWeight: 900,
+                color: frameColors.hexPrimary,
+              }}
+            >
+              T
+            </div>
+            <div
+              style={{
+                display: 'flex',
+                width: '54px',
+                height: '54px',
+                borderRadius: '14px',
+                border: `4px solid ${frameColors.hexSecondary}`,
+                background: frameColors.pedestalBg,
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: 22,
+                fontWeight: 800,
+                color: '#E4E4E7',
+              }}
+            >
+              #{player.jersey_number}
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: '10px', fontSize: 24, color: frameColors.starColor }}>
+            {Array.from({ length: 5 }).map((_, i) => (
+              <span key={i} style={{ opacity: i < stars ? 1 : 0.25 }}>
+                ★
+              </span>
             ))}
           </div>
         </div>
       </div>
     ),
-    { width: 640, height: 900 }
+    { width: 720, height: 1020 }
   );
 }
