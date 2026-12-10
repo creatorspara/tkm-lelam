@@ -110,7 +110,7 @@ async function AdminWorkspaceLoader({
       bids={(bids as BidRow[]) ?? []}
       purchases={(purchases as PurchaseRow[]) ?? []}
       bgRemovalProvider={getBgRemovalConfig().provider}
-      storageProvider={getBackblazeB2Config().configured ? `Backblaze B2 (${getBackblazeB2Config().bucketName})` : 'Supabase Storage (B2 keys pending)'}
+      storageProvider={getBackblazeB2Config().configured ? `Backblaze B2 (${getBackblazeB2Config().bucketName})` : `Backblaze B2 (${getBackblazeB2Config().bucketName} — keys pending)`}
     />
   );
 }

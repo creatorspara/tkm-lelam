@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isValidB2ObjectKey } from '@/lib/services/object-storage';
+import { isValidB2ObjectKey, uploadHeavyObject } from '@/lib/services/object-storage';
 import { getBackblazeB2Config } from '@/lib/env';
 
 describe('Backblaze B2 Object Storage Security & Config', () => {
@@ -22,5 +22,15 @@ describe('Backblaze B2 Object Storage Security & Config', () => {
     expect(cfg.endpoint).toBe('https://s3.ca-east-006.backblazeb2.com');
     expect(cfg.region).toBe('ca-east-006');
     expect(cfg.bucketName).toBe('tkm-lelam');
+  });
+
+  it('requires Backblaze B2 credentials instead of falling back to Supabase Storage', async () => {
+    await expect(
+      uploadHeavyObject({
+        key: 'players/t-1/p-1/test.png',
+        buffer: Buffer.from('img'),
+        contentType: 'image/png',
+      })
+    ).rejects.toThrow(/Backblaze B2 is not configured/i);
   });
 });

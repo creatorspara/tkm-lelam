@@ -61,8 +61,6 @@ export async function POST(
       key: originalKey,
       buffer: bytes,
       contentType: file.type,
-      supabaseClient: guard.adminClient,
-      supabaseBucket: 'player-photos',
     });
   } catch (err) {
     return NextResponse.json(
@@ -82,8 +80,6 @@ export async function POST(
         key: cutoutKey,
         buffer: bgResult.cutoutBuffer,
         contentType: 'image/png',
-        supabaseClient: guard.adminClient,
-        supabaseBucket: 'player-photos',
       });
       cutoutUrl = cutoutUpload.url;
     } catch {

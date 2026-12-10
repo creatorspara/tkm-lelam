@@ -52,30 +52,35 @@ export async function POST(
       ? `tournaments/${guard.tournament.id}/teams/${teamId}/logo-${Date.now()}.${ext}`
       : `tournaments/${guard.tournament.id}/logo-${Date.now()}.${ext}`;
 
-  const uploaded = await uploadHeavyObject({
-    key,
-    buffer: bytes,
-    contentType: file.type,
-    supabaseClient: guard.adminClient,
-    supabaseBucket: 'tournament-assets',
-  });
+  try {
+    const uploaded = await uploadHeavyObject({
+      key,
+      buffer: bytes,
+      contentType: file.type,
+    });
 
-  if (assetType === 'team_logo' && teamId) {
-    await guard.adminClient
-      .from('teams')
-      .update({ logo_url: uploaded.url })
-      .eq('id', teamId)
-      .eq('tournament_id', guard.tournament.id);
-  } else {
-    await guard.adminClient
-      .from('tournaments')
-      .update({ logo_url: uploaded.url })
-      .eq('id', guard.tournament.id);
+    if (assetType === 'team_logo' && teamId) {
+      await guard.adminClient
+        .from('teams')
+        .update({ logo_url: uploaded.url })
+        .eq('id', teamId)
+        .eq('tournament_id', guard.tournament.id);
+    } else {
+      await guard.adminClient
+        .from('tournaments')
+        .update({ logo_url: uploaded.url })
+        .eq('id', guard.tournament.id);
+    }
+
+    return NextResponse.json({
+      url: uploaded.url,
+      provider: uploaded.provider,
+      key: uploaded.key,
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : 'Backblaze B2 upload failed.' },
+      { status: 503 }
+    );
   }
-
-  return NextResponse.json({
-    url: uploaded.url,
-    provider: uploaded.provider,
-    key: uploaded.key,
-  });
 }

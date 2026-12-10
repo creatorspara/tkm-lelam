@@ -4,7 +4,6 @@ import {
   PutObjectCommand,
   GetObjectCommand,
 } from '@aws-sdk/client-s3';
-import type { SupabaseClient } from '@supabase/supabase-js';
 import { getBackblazeB2Config } from '@/lib/env';
 
 const ALLOWED_KEY_PREFIXES = ['players/', 'cards/', 'tournaments/'] as const;
@@ -32,17 +31,18 @@ function createB2S3Client(): S3Client | null {
 }
 
 export interface UploadHeavyObjectResult {
-  provider: 'backblaze_b2' | 'supabase_storage';
+  provider: 'backblaze_b2';
   key: string;
   url: string;
 }
 
+/**
+ * Uploads heavy media objects (player portraits, cutouts, logos, cards) exclusively to Backblaze B2.
+ */
 export async function uploadHeavyObject(params: {
   key: string;
   buffer: Buffer;
   contentType: string;
-  supabaseClient?: SupabaseClient | null;
-  supabaseBucket?: 'player-photos' | 'player-cards' | 'tournament-assets';
 }): Promise<UploadHeavyObjectResult> {
   if (!isValidB2ObjectKey(params.key)) {
     throw new Error('Invalid object storage key path.');
@@ -51,53 +51,30 @@ export async function uploadHeavyObject(params: {
   const b2Config = getBackblazeB2Config();
   const s3 = createB2S3Client();
 
-  if (s3 && b2Config.configured) {
-    await s3.send(
-      new PutObjectCommand({
-        Bucket: b2Config.bucketName,
-        Key: params.key,
-        Body: params.buffer,
-        ContentType: params.contentType,
-        CacheControl: 'public, max-age=31536000, immutable',
-      })
-    );
-
-    const url = b2Config.publicBaseUrl
-      ? `${b2Config.publicBaseUrl}/${params.key}`
-      : `/api/storage/b2?key=${encodeURIComponent(params.key)}`;
-
-    return {
-      provider: 'backblaze_b2',
-      key: params.key,
-      url,
-    };
-  }
-
-  if (!params.supabaseClient || !params.supabaseBucket) {
+  if (!s3 || !b2Config.configured) {
     throw new Error(
-      'Neither Backblaze B2 credentials nor Supabase Storage fallback are available.'
+      'Backblaze B2 is not configured. Set B2_KEY_ID and B2_APPLICATION_KEY in environment variables.'
     );
   }
 
-  const { error } = await params.supabaseClient.storage
-    .from(params.supabaseBucket)
-    .upload(params.key, params.buffer, {
-      contentType: params.contentType,
-      upsert: true,
-    });
+  await s3.send(
+    new PutObjectCommand({
+      Bucket: b2Config.bucketName,
+      Key: params.key,
+      Body: params.buffer,
+      ContentType: params.contentType,
+      CacheControl: 'public, max-age=31536000, immutable',
+    })
+  );
 
-  if (error) {
-    throw new Error(`Supabase Storage upload failed: ${error.message}`);
-  }
-
-  const { data } = params.supabaseClient.storage
-    .from(params.supabaseBucket)
-    .getPublicUrl(params.key);
+  const url = b2Config.publicBaseUrl
+    ? `${b2Config.publicBaseUrl}/${params.key}`
+    : `/api/storage/b2?key=${encodeURIComponent(params.key)}`;
 
   return {
-    provider: 'supabase_storage',
+    provider: 'backblaze_b2',
     key: params.key,
-    url: data.publicUrl,
+    url,
   };
 }
 

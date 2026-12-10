@@ -15,7 +15,8 @@ export async function GET() {
     developer: 'Equipo Kromium',
     integrations: {
       supabaseConfigured: isSupabaseConfigured(),
-      objectStorageProvider: b2.configured ? 'backblaze_b2' : 'supabase_storage',
+      objectStorageProvider: 'backblaze_b2',
+      b2Configured: b2.configured,
       b2Bucket: b2.bucketName,
       b2Endpoint: b2.endpoint,
       backgroundRemovalProvider: bg.provider,
