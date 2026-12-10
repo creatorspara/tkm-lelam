@@ -655,7 +655,8 @@ CREATE POLICY platform_settings_manage_super ON public.platform_settings
   FOR ALL USING (public.is_super_admin()) WITH CHECK (public.is_super_admin());
 
 -- PUBLIC SAFE TEAM VIEW (Excludes owner_user_id for privacy)
-CREATE OR REPLACE VIEW public.public_tournament_teams AS
+CREATE OR REPLACE VIEW public.public_tournament_teams
+WITH (security_invoker = true) AS
 SELECT
   t.id,
   t.tournament_id,
