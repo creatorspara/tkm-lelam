@@ -3,6 +3,7 @@ import {
   computeNextMinimumBid,
   validateBidAttempt,
   parseBulkPlayersCsv,
+  SAMPLE_PLAYERS_CSV,
 } from '@/lib/domain/auction-rules';
 
 describe('Auction Domain Rules & CSV Import', () => {
@@ -111,5 +112,15 @@ describe('Auction Domain Rules & CSV Import', () => {
     const bad = parseBulkPlayersCsv('A. Test,ECE,S3,99,STRIKER,5000');
     expect(bad.errors).toHaveLength(1);
     expect(bad.players).toHaveLength(0);
+
+    // UTF-8 BOM + quoted name + sample CSV validation
+    const bomQuoted = '\uFEFF"Abhilash, N.",MECH,S7,11,FWD,12000';
+    const parsedBom = parseBulkPlayersCsv(bomQuoted);
+    expect(parsedBom.errors).toHaveLength(0);
+    expect(parsedBom.players[0].fullName).toBe('Abhilash, N.');
+
+    const sampleParsed = parseBulkPlayersCsv(SAMPLE_PLAYERS_CSV);
+    expect(sampleParsed.errors).toHaveLength(0);
+    expect(sampleParsed.players.length).toBeGreaterThanOrEqual(3);
   });
 });

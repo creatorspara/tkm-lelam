@@ -36,6 +36,7 @@ import type {
 } from '@/types/database';
 import type { PlayerCardThemeId } from '@/brand/tokens';
 import { PLAYER_CARD_THEMES } from '@/brand/tokens';
+import { parseBulkPlayersCsv, SAMPLE_PLAYERS_CSV } from '@/lib/domain/auction-rules';
 import { AuctioneerConsole, type LotWithPlayer } from '@/components/auction/AuctioneerConsole';
 import { PlayerCard } from '@/components/cards/PlayerCard';
 import { Tabs } from '@/components/ui/Tabs';
@@ -100,6 +101,12 @@ export function TournamentAdminWorkspace({
   const [tName, setTName] = React.useState(tournament.name);
   const [tSeason, setTSeason] = React.useState(tournament.season);
   const [tVenue, setTVenue] = React.useState(tournament.venue ?? '');
+  const [tAuctionDate, setTAuctionDate] = React.useState(() => {
+    if (!tournament.auction_date) return '';
+    const d = new Date(tournament.auction_date);
+    if (Number.isNaN(d.getTime())) return '';
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  });
   const [tDesc, setTDesc] = React.useState(tournament.description ?? '');
   const [tRegStatus, setTRegStatus] = React.useState(tournament.registration_status);
   const [tPubStatus, setTPubStatus] = React.useState(tournament.publication_status);
@@ -153,6 +160,7 @@ export function TournamentAdminWorkspace({
           name: tName,
           season: tSeason,
           venue: tVenue,
+          auction_date: tAuctionDate ? new Date(tAuctionDate).toISOString() : null,
           description: tDesc,
           registration_status: tRegStatus,
           publication_status: tPubStatus,
@@ -525,8 +533,16 @@ export function TournamentAdminWorkspace({
                   <Input id="tp-season" value={tSeason} onChange={(e) => setTSeason(e.target.value)} required />
                 </FormField>
               </div>
-              <FormField id="tp-venue" label="Venue">
+            <FormField id="tp-venue" label="Venue">
                 <Input id="tp-venue" value={tVenue} onChange={(e) => setTVenue(e.target.value)} />
+              </FormField>
+              <FormField id="tp-auction-date" label="Scheduled Auction Date & Time">
+                <Input
+                  id="tp-auction-date"
+                  type="datetime-local"
+                  value={tAuctionDate}
+                  onChange={(e) => setTAuctionDate(e.target.value)}
+                />
               </FormField>
               <FormField id="tp-desc" label="Description">
                 <Textarea id="tp-desc" value={tDesc} onChange={(e) => setTDesc(e.target.value)} />
@@ -868,23 +884,89 @@ export function TournamentAdminWorkspace({
             </Card>
 
             <Card className="lg:col-span-6">
-              <CardHeader>
+              <CardHeader className="flex-col sm:flex-row sm:items-center">
                 <div>
-                  <CardTitle>Bulk CSV Import</CardTitle>
+                  <CardTitle>Bulk CSV Import (.csv File or Paste)</CardTitle>
                   <CardDescription>
-                    Format: <code>full_name,department,academic_year,jersey_number,position,base_price</code>
+                    Columns: <code>full_name,department,academic_year,jersey_number,position,base_price</code>
                   </CardDescription>
                 </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    const blob = new Blob([SAMPLE_PLAYERS_CSV], { type: 'text/csv;charset=utf-8;' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'tkm-lelam-players-sample.csv';
+                    a.click();
+                    URL.revokeObjectURL(url);
+                  }}
+                  leftIcon={<Download className="h-3.5 w-3.5" />}
+                >
+                  Download Sample CSV
+                </Button>
               </CardHeader>
-              <CardContent>
+              <CardContent className="space-y-4">
+                <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#6C4DFF]/45 bg-[#0A0A0F] px-4 py-4 text-center transition-colors hover:border-[#6C4DFF]">
+                  <Upload className="h-5 w-5 text-[#A78BFA]" />
+                  <span className="text-xs font-semibold text-[#F5F5F7]">
+                    Click to upload a <code>.csv</code> file
+                  </span>
+                  <span className="text-[11px] text-[#9292A3]">
+                    Or paste CSV rows directly below
+                  </span>
+                  <input
+                    type="file"
+                    accept=".csv,text/csv"
+                    className="sr-only"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      if (file.size > 1024 * 1024) {
+                        pushToast({ tone: 'error', title: 'CSV file exceeds 1 MB limit.' });
+                        return;
+                      }
+                      const text = await file.text();
+                      setBulkCsv(text);
+                      const parsed = parseBulkPlayersCsv(text);
+                      pushToast({
+                        tone: parsed.errors.length > 0 ? 'warning' : 'success',
+                        title: `Loaded ${file.name}`,
+                        description:
+                          parsed.errors.length > 0
+                            ? `${parsed.players.length} valid rows, ${parsed.errors.length} error(s) detected.`
+                            : `${parsed.players.length} players ready to import.`,
+                      });
+                    }}
+                  />
+                </label>
+
                 <form onSubmit={importBulkCsv} className="space-y-3">
                   <Textarea
-                    rows={7}
+                    rows={5}
                     value={bulkCsv}
                     onChange={(e) => setBulkCsv(e.target.value)}
-                    placeholder={`S. Rahul,CSE,S7,10,MID,10000\nN. Abhilash,MECH,S5,11,FWD,12000`}
+                    placeholder={`S. Rahul,CSE,S7 B.Tech,10,MID,10000\nN. Abhilash,MECH,S5 B.Tech,11,FWD,12000`}
                     className="font-mono text-xs"
                   />
+                  {bulkCsv.trim().length > 0 && (() => {
+                    const preview = parseBulkPlayersCsv(bulkCsv);
+                    return (
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-[#27C98A]">
+                          {preview.players.length} valid player(s) parsed
+                        </span>
+                        {preview.errors.length > 0 && (
+                          <span className="text-[#F06464]">
+                            Line {preview.errors[0].line}: {preview.errors[0].message}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })()}
                   <Button type="submit" isLoading={busy} variant="secondary" leftIcon={<Upload className="h-4 w-4" />}>
                     Import Players
                   </Button>
@@ -1075,6 +1157,14 @@ export function TournamentAdminWorkspace({
           </CardHeader>
           <CardContent>
             <form onSubmit={saveProfileOrConfig} className="space-y-4">
+              <FormField id="ac-date" label="Scheduled Auction Start Date & Time">
+                <Input
+                  id="ac-date"
+                  type="datetime-local"
+                  value={tAuctionDate}
+                  onChange={(e) => setTAuctionDate(e.target.value)}
+                />
+              </FormField>
               <FormField id="ac-base" label="Default Base Price (₹)">
                 <Input id="ac-base" type="number" value={tBasePrice} onChange={(e) => setTBasePrice(e.target.value)} />
               </FormField>
@@ -1279,11 +1369,36 @@ export function TournamentAdminWorkspace({
             <p>
               Background Removal Provider: <code className="text-[#D1C4FF]">{bgRemovalProvider}</code>
             </p>
-            <Link href="/settings/security">
-              <Button variant="secondary" size="sm">
-                Manage Administrator MFA
-              </Button>
-            </Link>
+            <div className="flex flex-wrap gap-2 pt-2">
+              <Link href="/settings/security">
+                <Button variant="secondary" size="sm">
+                  Manage Administrator MFA
+                </Button>
+              </Link>
+              {tournament.status === 'active' && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={async () => {
+                    const res = await fetch(`/api/tournaments/${tournament.slug}/profile`, {
+                      method: 'PATCH',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ status: 'completed' }),
+                    });
+                    if (res.ok) {
+                      pushToast({
+                        tone: 'success',
+                        title: 'Tournament marked Completed',
+                        description: 'Your active tournament quota slot is now free.',
+                      });
+                      refresh();
+                    }
+                  }}
+                >
+                  Mark Tournament Completed
+                </Button>
+              )}
+            </div>
           </CardContent>
         </Card>
       )}

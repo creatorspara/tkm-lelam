@@ -162,4 +162,15 @@ describe('End-to-End Platform Workflow & Isolation Guarantees', () => {
     const res = await POST(req as never);
     expect(res.status).toBe(403);
   });
+
+  it('rejects unauthenticated Tournament Admin creation requests', async () => {
+    const { POST } = await import('@/app/api/tournaments/create/route');
+    const req = new Request('http://localhost/api/tournaments/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'TKM Cup', season: '2026' }),
+    });
+    const res = await POST(req as never);
+    expect([401, 503]).toContain(res.status);
+  });
 });

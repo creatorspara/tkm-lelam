@@ -112,8 +112,8 @@ export function JoinTeamWorkflow({
       }
       pushToast({
         tone: 'success',
-        title: `Claimed ${preview.team.name}!`,
-        description: 'Invitation code permanently consumed. Redirecting to your Team Workspace.',
+        title: `Welcome, ${preview.team.name}!`,
+        description: 'Invitation code permanently consumed. Entering your auction desk.',
       });
       router.push(`/tournament/${json.result.tournament_slug}/team`);
       router.refresh();
@@ -180,7 +180,19 @@ export function JoinTeamWorkflow({
           )}
 
           {preview && (
-            <div className="rounded-xl border border-[#27C98A]/40 bg-[#0A0A0F] p-5 space-y-4">
+            <div className="rounded-xl border border-[#27C98A]/45 bg-[#0A0A0F] p-5 space-y-4">
+              <div className="rounded-xl border border-[#6C4DFF]/35 bg-[#6C4DFF]/10 px-4 py-3">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#D1C4FF]">
+                  Auction Invitation Verified · കളി തുടങ്ങട്ടെ.
+                </p>
+                <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-[#F5F5F7]">
+                  Welcome, {preview.team.name}
+                </h2>
+                <p className="mt-0.5 text-xs text-[#9292A3]">
+                  You are joining the <strong className="text-[#F5F5F7]">{preview.tournament.name} ({preview.tournament.season})</strong> live player auction.
+                </p>
+              </div>
+
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <div
@@ -191,9 +203,9 @@ export function JoinTeamWorkflow({
                   </div>
                   <div>
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-[#A78BFA]">
-                      {preview.tournament.name} · {preview.tournament.season}
+                      Franchise Ready
                     </p>
-                    <h3 className="text-lg font-bold text-[#F5F5F7]">{preview.team.name}</h3>
+                    <h3 className="text-base font-bold text-[#F5F5F7]">{preview.team.name}</h3>
                   </div>
                 </div>
                 <Badge variant="success">Unclaimed Team</Badge>

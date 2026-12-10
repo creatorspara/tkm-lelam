@@ -28,7 +28,7 @@ async function LiveViewerLoader({
 
   const { data: tournament } = await supabase
     .from('tournaments')
-    .select('id, slug, name, season, venue, publication_status, status')
+    .select('id, slug, name, season, venue, auction_date, publication_status, status')
     .eq('slug', slug)
     .maybeSingle();
 

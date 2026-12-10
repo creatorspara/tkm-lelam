@@ -193,9 +193,11 @@ export function TeamOwnerWorkspace({
                     {connected ? 'Live Sync' : 'Syncing'}
                   </span>
                 </div>
-                <h1 className="mt-1 text-xl font-bold text-[#F5F5F7] sm:text-2xl">{team.name}</h1>
+                <h1 className="mt-1 text-xl font-bold text-[#F5F5F7] sm:text-2xl">
+                  Welcome, {team.name}
+                </h1>
                 <p className="text-xs text-[#9292A3]">
-                  {tournament.name} · {tournament.season}
+                  {tournament.name} · {tournament.season} · <span className="font-malayalam text-[#D1C4FF]">കളി തുടങ്ങട്ടെ.</span>
                 </p>
               </div>
             </div>

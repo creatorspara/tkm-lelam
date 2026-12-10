@@ -7,6 +7,7 @@ const UpdateProfileSchema = z.object({
   season: z.string().min(2).max(40).optional(),
   description: z.string().max(1000).nullable().optional(),
   venue: z.string().max(120).nullable().optional(),
+  auction_date: z.string().nullable().optional(),
   logo_url: z.string().url().nullable().optional().or(z.literal('')),
   default_purse: z.number().int().min(1000).optional(),
   max_squad_size: z.number().int().min(1).max(30).optional(),
@@ -17,6 +18,7 @@ const UpdateProfileSchema = z.object({
   bid_increment_default: z.number().int().min(100).optional(),
   registration_status: z.enum(['draft', 'open', 'closed']).optional(),
   publication_status: z.enum(['draft', 'published', 'archived']).optional(),
+  status: z.enum(['active', 'completed']).optional(),
 });
 
 export async function PATCH(
@@ -38,6 +40,15 @@ export async function PATCH(
 
   const { bid_increment_default, ...tournamentPatch } = parsed.data;
   if (tournamentPatch.logo_url === '') tournamentPatch.logo_url = null;
+  if (tournamentPatch.auction_date === '') {
+    tournamentPatch.auction_date = null;
+  } else if (tournamentPatch.auction_date) {
+    const dt = new Date(tournamentPatch.auction_date);
+    if (Number.isNaN(dt.getTime())) {
+      return NextResponse.json({ error: 'Invalid auction date/time.' }, { status: 400 });
+    }
+    tournamentPatch.auction_date = dt.toISOString();
+  }
 
   if (Object.keys(tournamentPatch).length > 0) {
     const { error } = await guard.adminClient

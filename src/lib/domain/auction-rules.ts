@@ -141,6 +141,39 @@ export interface ParsedBulkPlayer {
 
 const VALID_POSITIONS = new Set<PlayerPosition>(['GK', 'DEF', 'MID', 'FWD']);
 
+export const SAMPLE_PLAYERS_CSV = [
+  'full_name,department,academic_year,jersey_number,position,base_price',
+  'S. Rahul,CSE,S7 B.Tech,10,MID,10000',
+  'N. Abhilash,MECH,S5 B.Tech,11,FWD,12000',
+  'A. Farhan,ECE,S7 B.Tech,1,GK,8000',
+  'K. Vishnu,CIVIL,S3 B.Tech,4,DEF,7500',
+].join('\n');
+
+function splitCsvRow(line: string): string[] {
+  const result: string[] = [];
+  let current = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i += 1;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === ',' && !inQuotes) {
+      result.push(current.trim());
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  result.push(current.trim());
+  return result;
+}
+
 /**
  * Parses CSV lines: full_name,department,academic_year,jersey_number,position,base_price
  */
@@ -148,7 +181,8 @@ export function parseBulkPlayersCsv(csvText: string): {
   players: ParsedBulkPlayer[];
   errors: Array<{ line: number; message: string }>;
 } {
-  const lines = csvText
+  const sanitized = csvText.replace(/^\uFEFF/, '');
+  const lines = sanitized
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter((line) => line.length > 0);
@@ -167,7 +201,7 @@ export function parseBulkPlayersCsv(csvText: string): {
       return;
     }
 
-    const parts = line.split(',').map((p) => p.trim());
+    const parts = splitCsvRow(line);
     if (parts.length < 5) {
       errors.push({
         line: lineNum,

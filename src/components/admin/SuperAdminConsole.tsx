@@ -243,19 +243,20 @@ export function SuperAdminConsole({
       {/* Top Bar */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <Badge variant="purple">Super Admin Control Plane</Badge>
+          <Badge variant="purple">Platform Moderation &amp; Safety</Badge>
           <h1 className="mt-2 text-2xl font-bold text-[#F5F5F7]">
-            TKM LELAM Platform Administration
+            TKM LELAM Super Admin Moderation
           </h1>
           <p className="text-xs text-[#9292A3]">
-            Manage independent tournaments, administrator delegations, user governance, and audit logs.
+            Monitor platform health, moderate unusual activity, suspend flagged tournaments or users, or host an official auction.
           </p>
         </div>
         <Button
+          variant="secondary"
           onClick={() => setCreateOpen(true)}
           leftIcon={<Plus className="h-4 w-4" />}
         >
-          Create Tournament
+          Create Official Tournament
         </Button>
       </div>
 
@@ -265,11 +266,11 @@ export function SuperAdminConsole({
         activeTab={activeTab}
         onChange={setActiveTab}
         tabs={[
-          { id: 'overview', label: 'Overview', icon: <LayoutDashboard className="h-3.5 w-3.5" /> },
-          { id: 'tournaments', label: 'Tournaments', icon: <Trophy className="h-3.5 w-3.5" />, badge: tournaments.length },
-          { id: 'admins', label: 'Administrators', icon: <UserCog className="h-3.5 w-3.5" />, badge: admins.filter((a) => a.is_active).length },
-          { id: 'users', label: 'Users', icon: <Users className="h-3.5 w-3.5" />, badge: users.length },
-          { id: 'audit', label: 'Audit Logs', icon: <ScrollText className="h-3.5 w-3.5" /> },
+          { id: 'overview', label: 'Moderation Overview', icon: <LayoutDashboard className="h-3.5 w-3.5" /> },
+          { id: 'tournaments', label: 'Moderate Tournaments', icon: <Trophy className="h-3.5 w-3.5" />, badge: tournaments.length },
+          { id: 'admins', label: 'Admins', icon: <UserCog className="h-3.5 w-3.5" />, badge: admins.filter((a) => a.is_active).length },
+          { id: 'users', label: 'Moderate Users', icon: <Users className="h-3.5 w-3.5" />, badge: users.length },
+          { id: 'audit', label: 'Incident & Audit Logs', icon: <ScrollText className="h-3.5 w-3.5" /> },
           { id: 'settings', label: 'Platform Settings', icon: <Settings className="h-3.5 w-3.5" /> },
         ]}
       />

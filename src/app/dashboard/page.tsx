@@ -6,6 +6,7 @@ import { SiteHeaderServer } from '@/components/layout/SiteHeaderServer';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { getAuthSessionContext } from '@/lib/auth/session';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { CreateTournamentModal } from '@/components/tournament/CreateTournamentModal';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -48,6 +49,14 @@ async function WorkspaceContent() {
   ]);
 
   const isSuperAdmin = session.profile?.platform_role === 'super_admin';
+  const activeAdminTournaments = (adminLinks ?? []).filter((row) => {
+    const t = row.tournaments as unknown as {
+      status: string;
+      publication_status: string;
+    } | null;
+    return t && t.status === 'active' && t.publication_status !== 'archived';
+  });
+  const reachedTournamentLimit = !isSuperAdmin && activeAdminTournaments.length >= 1;
 
   return (
     <div className="space-y-8">
@@ -82,9 +91,9 @@ async function WorkspaceContent() {
                 <ShieldCheck className="h-5 w-5" />
               </div>
               <div>
-                <CardTitle>Super Admin Control Plane</CardTitle>
+                <CardTitle>Super Admin Moderation Console</CardTitle>
                 <CardDescription>
-                  Create tournaments, assign administrators, review audit logs, and manage platform users.
+                  Moderate unusual activity, suspend/unpublish flagged tournaments, inspect audit logs, or run an official auction.
                 </CardDescription>
               </div>
             </div>
@@ -98,10 +107,30 @@ async function WorkspaceContent() {
       )}
 
       {/* Assigned Tournament Admin Workspaces */}
-      <section className="space-y-3">
-        <h2 className="text-sm font-semibold uppercase tracking-[0.1em] text-[#D1C4FF]">
-          Tournament Administration
-        </h2>
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold uppercase tracking-[0.1em] text-[#D1C4FF]">
+              Tournament Administration
+            </h2>
+            <p className="text-xs text-[#9292A3]">
+              {isSuperAdmin
+                ? 'Super Admin account: unlimited official tournaments.'
+                : `Active Tournament Quota: ${activeAdminTournaments.length} / 1 at a time`}
+            </p>
+          </div>
+          <CreateTournamentModal
+            disabled={reachedTournamentLimit}
+            buttonLabel={
+              reachedTournamentLimit ? 'Active Limit Reached (1/1)' : 'Create My Tournament'
+            }
+          />
+        </div>
+        {reachedTournamentLimit && (
+          <div className="rounded-xl border border-[#F2B84B]/40 bg-[#F2B84B]/10 px-4 py-3 text-xs text-[#F2B84B]">
+            You currently have 1 active tournament. Mark it Completed or Archived inside its Settings tab before creating another.
+          </div>
+        )}
         {adminLinks && adminLinks.length > 0 ? (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {adminLinks.map((row) => {

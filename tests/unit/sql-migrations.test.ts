@@ -8,6 +8,7 @@ describe('Supabase Migrations & Security Invariants', () => {
   const m1 = fs.readFileSync(path.join(migrationsDir, '0001_initial_schema.sql'), 'utf8');
   const m2 = fs.readFileSync(path.join(migrationsDir, '0002_rpc_and_security.sql'), 'utf8');
   const m4 = fs.readFileSync(path.join(migrationsDir, '0004_auction_control_rpc.sql'), 'utf8');
+  const m7 = fs.readFileSync(path.join(migrationsDir, '0007_tournament_admin_creation_limit.sql'), 'utf8');
 
   const requiredTables = [
     'profiles',
@@ -45,5 +46,11 @@ describe('Supabase Migrations & Security Invariants', () => {
   it('enforces single owner per tournament and prevents duplicate active purchases', () => {
     expect(m1).toContain('uq_teams_owner_per_tournament');
     expect(m1).toContain('uq_active_purchase_per_player');
+  });
+
+  it('enforces 1 active tournament limit per Tournament Admin with advisory lock', () => {
+    expect(m7).toContain('CREATE OR REPLACE FUNCTION public.create_tournament_as_admin');
+    expect(m7).toContain('pg_advisory_xact_lock');
+    expect(m7).toContain('at most 1 active tournament at a time');
   });
 });
