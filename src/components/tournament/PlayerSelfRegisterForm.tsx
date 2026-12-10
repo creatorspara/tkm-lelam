@@ -2,8 +2,22 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Upload, CheckCircle2, UserPlus, Sparkles, Download } from 'lucide-react';
+import {
+  Upload,
+  CheckCircle2,
+  UserPlus,
+  Sparkles,
+  Download,
+  Wand2,
+  Maximize2,
+  FlipHorizontal2,
+  RotateCcw,
+} from 'lucide-react';
 import { compressImageFileInBrowser } from '@/lib/utils/client-image-compress';
+import {
+  removeImageBackgroundInBrowser,
+  renderCustomSquareWebpInBrowser,
+} from '@/lib/utils/client-bg-remove';
 import { PlayerCard, type PlayerCardData } from '@/components/cards/PlayerCard';
 import { downloadPlayerCardPng } from '@/lib/cards/canvas-card-exporter';
 import { PLAYER_CARD_THEMES, type PlayerCardThemeId } from '@/brand/tokens';
@@ -49,8 +63,20 @@ export function PlayerSelfRegisterForm({
   const [dri, setDri] = React.useState('82');
   const [phy, setPhy] = React.useState('76');
 
+  const [rawPhotoFile, setRawPhotoFile] = React.useState<File | null>(null);
   const [photoFile, setPhotoFile] = React.useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
+  const [autoRemoveBg, setAutoRemoveBg] = React.useState(true);
+  const [removingBg, setRemovingBg] = React.useState(false);
+  const [bgRemovedApplied, setBgRemovedApplied] = React.useState(false);
+
+  // Custom Square Scaling & Framing
+  const [imageFit, setImageFit] = React.useState<'cover' | 'contain'>('cover');
+  const [imageScale, setImageScale] = React.useState(1);
+  const [imageX, setImageX] = React.useState(0);
+  const [imageY, setImageY] = React.useState(0);
+  const [imageFlipX, setImageFlipX] = React.useState(false);
+
   const [previewTheme, setPreviewTheme] = React.useState<PlayerCardThemeId>('tournament_edition');
   const [bgPreset, setBgPreset] = React.useState<CardBackgroundPresetId>('epic_stadium');
   const [downloadingCard, setDownloadingCard] = React.useState(false);
@@ -68,6 +94,45 @@ export function PlayerSelfRegisterForm({
     };
   }, [previewUrl]);
 
+  const setActivePhoto = (file: File, nextFit: 'cover' | 'contain', isCutout: boolean) => {
+    setPhotoFile(file);
+    setImageFit(nextFit);
+    setBgRemovedApplied(isCutout);
+    setImageScale(1);
+    setImageX(0);
+    setImageY(0);
+    setPreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return URL.createObjectURL(file);
+    });
+  };
+
+  const applyAiBackgroundRemoval = async (sourceFile: File) => {
+    setRemovingBg(true);
+    try {
+      const cutout = await removeImageBackgroundInBrowser(sourceFile, {
+        maxDimension: 1024,
+        quality: 0.9,
+      });
+      setActivePhoto(cutout, 'contain', true);
+      pushToast({
+        tone: 'success',
+        title: 'Background removed cleanly',
+        description: 'Portrait converted to transparent WebP cutout.',
+      });
+    } catch {
+      setImageFit('cover');
+      setBgRemovedApplied(false);
+      pushToast({
+        tone: 'info',
+        title: 'Scaled to square frame',
+        description: 'AI cutout could not run on this device — auto-fitted photo to square frame instead.',
+      });
+    } finally {
+      setRemovingBg(false);
+    }
+  };
+
   const handlePhotoSelect = async (rawFile: File) => {
     if (!rawFile.type.startsWith('image/')) {
       setErrorMsg('Please select a valid image file (PNG, JPG, WEBP, AVIF, GIF, etc.).');
@@ -78,11 +143,13 @@ export function PlayerSelfRegisterForm({
     try {
       const webpFile = await compressImageFileInBrowser(rawFile, {
         maxDimension: 1024,
-        quality: 0.84,
+        quality: 0.86,
       });
-      setPhotoFile(webpFile);
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-      setPreviewUrl(URL.createObjectURL(webpFile));
+      setRawPhotoFile(webpFile);
+      setActivePhoto(webpFile, autoRemoveBg ? 'contain' : 'cover', false);
+      if (autoRemoveBg) {
+        await applyAiBackgroundRemoval(webpFile);
+      }
     } finally {
       setCompressing(false);
     }
@@ -93,6 +160,27 @@ export function PlayerSelfRegisterForm({
     setErrorMsg(null);
     setSubmitting(true);
     try {
+      let finalUploadFile = photoFile;
+      if (
+        photoFile &&
+        (imageFit === 'cover' ||
+          imageScale !== 1 ||
+          imageX !== 0 ||
+          imageY !== 0 ||
+          imageFlipX)
+      ) {
+        // Bake user's custom square framing/scaling directly into 1024x1024 WebP
+        finalUploadFile = await renderCustomSquareWebpInBrowser(photoFile, {
+          fit: imageFit,
+          scale: imageScale,
+          offsetXPercent: (imageX / 200) * 100,
+          offsetYPercent: (imageY / 200) * 100,
+          flipX: imageFlipX,
+          outputSize: 1024,
+          quality: 0.88,
+        });
+      }
+
       const fd = new FormData();
       fd.append('fullName', fullName);
       fd.append('department', department);
@@ -103,8 +191,8 @@ export function PlayerSelfRegisterForm({
       if (sho) fd.append('sho', sho);
       if (dri) fd.append('dri', dri);
       if (phy) fd.append('phy', phy);
-      if (photoFile) {
-        fd.append('photo', photoFile);
+      if (finalUploadFile) {
+        fd.append('photo', finalUploadFile);
       }
 
       const res = await fetch(`/api/tournaments/${tournament.slug}/register-player`, {
@@ -149,13 +237,23 @@ export function PlayerSelfRegisterForm({
     status: 'in_pool',
   };
 
+  const customizationProps = {
+    backgroundPreset: bgPreset,
+    showFrame: true,
+    imageFit,
+    imageScale,
+    imageX,
+    imageY,
+    imageFlipX,
+  };
+
   const handleDownloadPreviewCard = async () => {
     setDownloadingCard(true);
     try {
       await downloadPlayerCardPng({
         player: previewPlayer,
         theme: previewTheme,
-        customization: { backgroundPreset: bgPreset, showFrame: true },
+        customization: customizationProps,
       });
     } finally {
       setDownloadingCard(false);
@@ -185,7 +283,11 @@ export function PlayerSelfRegisterForm({
             <PlayerCard
               size="sm"
               theme={previewTheme}
-              customization={{ backgroundPreset: bgPreset }}
+              customization={{
+                backgroundPreset: bgPreset,
+                showFrame: true,
+                imageFit: bgRemovedApplied ? 'contain' : 'cover',
+              }}
               player={previewPlayer}
             />
           </div>
@@ -225,7 +327,7 @@ export function PlayerSelfRegisterForm({
               Register for {tournament.name} ({tournament.season})
             </CardTitle>
             <CardDescription>
-              Submit your details and portrait photo once. Any photo format is automatically compressed to WebP and stored securely for the auction.
+              Submit your details and portrait photo once. AI background removal & square framing prepare a crisp WebP cutout automatically.
             </CardDescription>
           </div>
         </CardHeader>
@@ -336,22 +438,36 @@ export function PlayerSelfRegisterForm({
               </div>
             </div>
 
-            {/* Portrait Photo Upload with Automatic WebP Compression */}
-            <div className="space-y-1.5">
-              <span className="block text-xs font-semibold uppercase tracking-[0.06em] text-[#D1C4FF]">
-                Player Portrait Photo (Auto-Compressed to WebP)
-              </span>
+            {/* Portrait Photo Upload + AI Background Removal + Custom Square Framing */}
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold uppercase tracking-[0.06em] text-[#D1C4FF]">
+                  Player Portrait Photo (AI Cutout & WebP)
+                </span>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#292936] bg-[#0A0A0F] px-2.5 py-1 text-[11px] font-medium text-[#D1C4FF]">
+                  <input
+                    type="checkbox"
+                    checked={autoRemoveBg}
+                    onChange={(e) => setAutoRemoveBg(e.target.checked)}
+                    className="accent-[#6C4DFF]"
+                  />
+                  Auto Remove Background (AI)
+                </label>
+              </div>
+
               <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#6C4DFF]/50 bg-[#0A0A0F] px-4 py-5 text-center transition-colors hover:border-[#6C4DFF]">
                 <Upload className="h-5 w-5 text-[#A78BFA]" />
                 <span className="text-xs font-semibold text-[#F5F5F7]">
-                  {compressing
-                    ? 'Compressing image to WebP...'
-                    : photoFile
-                      ? `${photoFile.name} (${Math.max(1, Math.round(photoFile.size / 1024))} KB WebP ready)`
-                      : 'Upload portrait photo (PNG, JPG, WEBP, AVIF, GIF, etc.)'}
+                  {removingBg
+                    ? 'Removing background with AI...'
+                    : compressing
+                      ? 'Compressing image to WebP...'
+                      : photoFile
+                        ? `${photoFile.name} (${Math.max(1, Math.round(photoFile.size / 1024))} KB ${bgRemovedApplied ? 'Cutout WebP' : 'WebP'} ready)`
+                        : 'Upload portrait photo (PNG, JPG, WEBP, AVIF, GIF, etc.)'}
                 </span>
                 <span className="text-[11px] text-[#9292A3]">
-                  Automatically resized and converted to lightweight WebP before saving to Backblaze B2
+                  Background removed automatically in-browser & custom scaled to the square card window
                 </span>
                 <input
                   type="file"
@@ -363,6 +479,137 @@ export function PlayerSelfRegisterForm({
                   }}
                 />
               </label>
+
+              {/* Custom Square Framing & AI Toggle Tools */}
+              {rawPhotoFile && (
+                <div className="space-y-3 rounded-xl border border-[#292936] bg-[#0A0A0F] p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#D1C4FF]">
+                      Square Framing & Cutout Controls
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        isLoading={removingBg}
+                        leftIcon={<Wand2 className="h-3 w-3 text-[#A78BFA]" />}
+                        onClick={() => applyAiBackgroundRemoval(rawPhotoFile)}
+                      >
+                        {bgRemovedApplied ? 'Re-run AI Cutout' : 'Remove BG (AI)'}
+                      </Button>
+
+                      {bgRemovedApplied && (
+                        <button
+                          type="button"
+                          onClick={() => setActivePhoto(rawPhotoFile, 'cover', false)}
+                          className="rounded-lg border border-[#292936] bg-[#12121A] px-2.5 py-1 text-[11px] text-[#9292A3] hover:text-[#F5F5F7] cursor-pointer"
+                        >
+                          Use Original
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Fit Mode Selector */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setImageFit('cover')}
+                      className={cn(
+                        'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[11px] font-semibold cursor-pointer',
+                        imageFit === 'cover'
+                          ? 'border-[#6C4DFF] bg-[#6C4DFF]/20 text-[#D1C4FF]'
+                          : 'border-[#292936] bg-[#12121A] text-[#9292A3]'
+                      )}
+                    >
+                      <Maximize2 className="h-3 w-3" />
+                      Scale to Square (Fill)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setImageFit('contain')}
+                      className={cn(
+                        'rounded-lg border px-3 py-1.5 text-[11px] font-semibold cursor-pointer',
+                        imageFit === 'contain'
+                          ? 'border-[#6C4DFF] bg-[#6C4DFF]/20 text-[#D1C4FF]'
+                          : 'border-[#292936] bg-[#12121A] text-[#9292A3]'
+                      )}
+                    >
+                      Fit Cutout
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setImageFlipX((v) => !v)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#292936] bg-[#12121A] px-2.5 py-1.5 text-[11px] text-[#F5F5F7] cursor-pointer"
+                    >
+                      <FlipHorizontal2 className="h-3 w-3" />
+                      Flip
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setImageScale(1);
+                        setImageX(0);
+                        setImageY(0);
+                        setImageFlipX(false);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#292936] bg-[#12121A] px-2.5 py-1.5 text-[11px] text-[#9292A3] hover:text-[#F5F5F7] cursor-pointer"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      Reset
+                    </button>
+                  </div>
+
+                  {/* Scale, X, Y Custom Sliders */}
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <label className="space-y-1 text-[11px] text-[#9292A3]">
+                      <span className="flex justify-between">
+                        <span>Custom Scale</span>
+                        <span className="tabular-nums text-[#F5F5F7]">
+                          {Math.round(imageScale * 100)}%
+                        </span>
+                      </span>
+                      <input
+                        type="range"
+                        min={60}
+                        max={240}
+                        value={Math.round(imageScale * 100)}
+                        onChange={(e) => setImageScale(Number(e.target.value) / 100)}
+                        className="w-full accent-[#6C4DFF]"
+                      />
+                    </label>
+                    <label className="space-y-1 text-[11px] text-[#9292A3]">
+                      <span className="flex justify-between">
+                        <span>Horizontal (X)</span>
+                        <span className="tabular-nums text-[#F5F5F7]">{imageX}px</span>
+                      </span>
+                      <input
+                        type="range"
+                        min={-70}
+                        max={70}
+                        value={imageX}
+                        onChange={(e) => setImageX(Number(e.target.value))}
+                        className="w-full accent-[#6C4DFF]"
+                      />
+                    </label>
+                    <label className="space-y-1 text-[11px] text-[#9292A3]">
+                      <span className="flex justify-between">
+                        <span>Vertical (Y)</span>
+                        <span className="tabular-nums text-[#F5F5F7]">{imageY}px</span>
+                      </span>
+                      <input
+                        type="range"
+                        min={-70}
+                        max={70}
+                        value={imageY}
+                        onChange={(e) => setImageY(Number(e.target.value))}
+                        className="w-full accent-[#6C4DFF]"
+                      />
+                    </label>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="flex items-center justify-between rounded-xl border border-[#292936] bg-[#0A0A0F] px-4 py-3 text-xs">
@@ -375,7 +622,7 @@ export function PlayerSelfRegisterForm({
             <Button
               type="submit"
               size="lg"
-              isLoading={submitting || compressing}
+              isLoading={submitting || compressing || removingBg}
               className="w-full"
               leftIcon={<UserPlus className="h-4 w-4" />}
             >
@@ -394,7 +641,7 @@ export function PlayerSelfRegisterForm({
         <PlayerCard
           size="lg"
           theme={previewTheme}
-          customization={{ backgroundPreset: bgPreset }}
+          customization={customizationProps}
           interactive={false}
           player={previewPlayer}
         />

@@ -75,7 +75,7 @@ describe('Dual Brand Identity & Player Card Components', () => {
           stars: 5,
         }}
         theme="tournament_edition"
-        customization={{ backgroundPreset: 'epic_stadium', showFrame: true }}
+        customization={{ backgroundPreset: 'epic_stadium', showFrame: true, imageFit: 'cover' }}
       />
     );
     expect(screen.getByText('94')).toBeInTheDocument();

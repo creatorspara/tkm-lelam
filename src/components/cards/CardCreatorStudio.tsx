@@ -12,6 +12,8 @@ import {
   Sparkles,
   Check,
   X,
+  Wand2,
+  Maximize2,
 } from 'lucide-react';
 import { PLAYER_CARD_THEMES, type PlayerCardThemeId } from '@/brand/tokens';
 import {
@@ -32,6 +34,7 @@ import {
   renderPlayerCardToPngBlob,
 } from '@/lib/cards/canvas-card-exporter';
 import { compressImageFileInBrowser } from '@/lib/utils/client-image-compress';
+import { removeImageBackgroundInBrowser } from '@/lib/utils/client-bg-remove';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
 
@@ -52,6 +55,7 @@ const DEFAULT_CUSTOMIZATION: Required<
   imageX: 0,
   imageY: 0,
   imageFlipX: false,
+  imageFit: 'cover',
   secondImageScale: 0.9,
   secondImageX: -24,
   secondImageY: 8,
@@ -85,6 +89,9 @@ export function CardCreatorStudio() {
   const [customization, setCustomization] = React.useState(DEFAULT_CUSTOMIZATION);
   const [bgModalOpen, setBgModalOpen] = React.useState(false);
   const [showSecondImageControls, setShowSecondImageControls] = React.useState(false);
+  const [removingBg, setRemovingBg] = React.useState(false);
+  const [rawPrimaryFile, setRawPrimaryFile] = React.useState<File | null>(null);
+  const [autoCutoutOnUpload, setAutoCutoutOnUpload] = React.useState(true);
   const [exporting, setExporting] = React.useState(false);
   const [statusMessage, setStatusMessage] = React.useState<string | null>(null);
 
@@ -170,6 +177,37 @@ export function CardCreatorStudio() {
     };
   }, []);
 
+  function fileToDataUrl(file: File): Promise<string | null> {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () =>
+        resolve(typeof reader.result === 'string' ? reader.result : null);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function runPrimaryBgRemoval(sourceFile: File) {
+    setRemovingBg(true);
+    setStatusMessage('Removing background with AI...');
+    try {
+      const cutout = await removeImageBackgroundInBrowser(sourceFile, {
+        maxDimension: 1200,
+        quality: 0.9,
+      });
+      const cutoutUrl = await fileToDataUrl(cutout);
+      if (cutoutUrl) {
+        setPlayer((p) => ({ ...p, photoUrl: cutoutUrl }));
+        setCustomization((c) => ({ ...c, imageFit: 'contain' }));
+        setStatusMessage('AI cutout applied (transparent WebP).');
+      }
+    } catch {
+      setStatusMessage('AI background removal unavailable — kept original photo.');
+    } finally {
+      setRemovingBg(false);
+    }
+  }
+
   async function handleImagePick(
     file: File | undefined,
     target: 'primary' | 'secondary' | 'background'
@@ -179,19 +217,26 @@ export function CardCreatorStudio() {
       maxDimension: 1200,
       quality: 0.88,
     });
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = typeof reader.result === 'string' ? reader.result : null;
-      if (!dataUrl) return;
-      if (target === 'primary') {
-        setPlayer((p) => ({ ...p, photoUrl: dataUrl }));
-      } else if (target === 'secondary') {
-        setPlayer((p) => ({ ...p, secondPhotoUrl: dataUrl }));
-      } else {
-        setCustomization((c) => ({ ...c, customBackgroundUrl: dataUrl }));
+    const dataUrl = await fileToDataUrl(webp);
+    if (!dataUrl) return;
+    if (target === 'primary') {
+      setRawPrimaryFile(webp);
+      setPlayer((p) => ({ ...p, photoUrl: dataUrl }));
+      setCustomization((c) => ({
+        ...c,
+        imageFit: autoCutoutOnUpload ? 'contain' : 'cover',
+        imageX: 0,
+        imageY: 0,
+        imageScale: 1,
+      }));
+      if (autoCutoutOnUpload) {
+        await runPrimaryBgRemoval(webp);
       }
-    };
-    reader.readAsDataURL(webp);
+    } else if (target === 'secondary') {
+      setPlayer((p) => ({ ...p, secondPhotoUrl: dataUrl }));
+    } else {
+      setCustomization((c) => ({ ...c, customBackgroundUrl: dataUrl }));
+    }
   }
 
   async function handleDownload() {
@@ -347,52 +392,176 @@ export function CardCreatorStudio() {
                 {showSecondImageControls ? 'Hide 2nd Player Layer' : 'Add 2nd Player Layer'}
               </Button>
 
-              <a
-                href="https://www.remove.bg/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#A78BFA]/35 bg-[#6C4DFF]/15 px-3 py-1.5 text-xs font-semibold text-[#D1C4FF] hover:bg-[#6C4DFF]/25"
-              >
-                Background Removal Tool
-              </a>
+              {rawPrimaryFile && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  isLoading={removingBg}
+                  leftIcon={<Wand2 className="h-3.5 w-3.5 text-[#A78BFA]" />}
+                  onClick={() => runPrimaryBgRemoval(rawPrimaryFile)}
+                >
+                  Auto Remove BG (AI)
+                </Button>
+              )}
+
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#292936] bg-[#0A0A0F] px-2.5 py-1 text-[11px] font-medium text-[#D1C4FF]">
+                <input
+                  type="checkbox"
+                  checked={autoCutoutOnUpload}
+                  onChange={(e) => setAutoCutoutOnUpload(e.target.checked)}
+                  className="accent-[#6C4DFF]"
+                />
+                Auto Remove BG on Upload
+              </label>
             </div>
 
             {player.photoUrl && (
-              <div className="grid grid-cols-1 gap-3 pt-2 sm:grid-cols-2">
-                <label className="space-y-1 text-xs text-[#9292A3]">
-                  <span className="flex justify-between">
-                    <span>Image Size</span>
-                    <span className="tabular-nums text-[#F5F5F7]">
-                      {Math.round(customization.imageScale * 100)}%
-                    </span>
+              <div className="space-y-3 pt-2 rounded-xl border border-[#292936] bg-[#0A0A0F]/60 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#D1C4FF]">
+                    Square Framing & Scale
                   </span>
-                  <input
-                    type="range"
-                    min={50}
-                    max={260}
-                    value={Math.round(customization.imageScale * 100)}
-                    onChange={(e) =>
-                      setCustomization((c) => ({
-                        ...c,
-                        imageScale: Number(e.target.value) / 100,
-                      }))
-                    }
-                    className="w-full accent-[#6C4DFF]"
-                  />
-                </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCustomization((c) => ({
+                          ...c,
+                          imageFit: 'cover',
+                          imageX: 0,
+                          imageY: 0,
+                          imageScale: 1,
+                        }))
+                      }
+                      className={cn(
+                        'inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-semibold cursor-pointer',
+                        customization.imageFit === 'cover'
+                          ? 'border-[#6C4DFF] bg-[#6C4DFF]/20 text-[#D1C4FF]'
+                          : 'border-[#292936] bg-[#12121A] text-[#9292A3]'
+                      )}
+                    >
+                      <Maximize2 className="h-3 w-3" />
+                      Fill Square
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCustomization((c) => ({
+                          ...c,
+                          imageFit: 'contain',
+                          imageX: 0,
+                          imageY: 0,
+                          imageScale: 1,
+                        }))
+                      }
+                      className={cn(
+                        'rounded-md border px-2.5 py-1 text-[11px] font-semibold cursor-pointer',
+                        customization.imageFit === 'contain'
+                          ? 'border-[#6C4DFF] bg-[#6C4DFF]/20 text-[#D1C4FF]'
+                          : 'border-[#292936] bg-[#12121A] text-[#9292A3]'
+                      )}
+                    >
+                      Fit Cutout
+                    </button>
+                    {rawPrimaryFile && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const origUrl = await fileToDataUrl(rawPrimaryFile);
+                          if (origUrl) {
+                            setPlayer((p) => ({ ...p, photoUrl: origUrl }));
+                            setCustomization((c) => ({ ...c, imageFit: 'cover' }));
+                          }
+                        }}
+                        className="rounded-md border border-[#292936] bg-[#12121A] px-2.5 py-1 text-[11px] text-[#9292A3] hover:text-[#F5F5F7] cursor-pointer"
+                      >
+                        Use Original
+                      </button>
+                    )}
+                  </div>
+                </div>
 
-                <div className="flex items-end">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    leftIcon={<FlipHorizontal2 className="h-3.5 w-3.5" />}
-                    onClick={() =>
-                      setCustomization((c) => ({ ...c, imageFlipX: !c.imageFlipX }))
-                    }
-                  >
-                    {customization.imageFlipX ? 'Flipped Horizontal' : 'Flip Horizontally'}
-                  </Button>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <label className="space-y-1 text-xs text-[#9292A3]">
+                    <span className="flex justify-between">
+                      <span>Scale / Zoom</span>
+                      <span className="tabular-nums text-[#F5F5F7]">
+                        {Math.round(customization.imageScale * 100)}%
+                      </span>
+                    </span>
+                    <input
+                      type="range"
+                      min={50}
+                      max={260}
+                      value={Math.round(customization.imageScale * 100)}
+                      onChange={(e) =>
+                        setCustomization((c) => ({
+                          ...c,
+                          imageScale: Number(e.target.value) / 100,
+                        }))
+                      }
+                      className="w-full accent-[#6C4DFF]"
+                    />
+                  </label>
+
+                  <label className="space-y-1 text-xs text-[#9292A3]">
+                    <span className="flex justify-between">
+                      <span>Vertical Offset (Y)</span>
+                      <span className="tabular-nums text-[#F5F5F7]">
+                        {customization.imageY}px
+                      </span>
+                    </span>
+                    <input
+                      type="range"
+                      min={-90}
+                      max={90}
+                      value={customization.imageY}
+                      onChange={(e) =>
+                        setCustomization((c) => ({
+                          ...c,
+                          imageY: Number(e.target.value),
+                        }))
+                      }
+                      className="w-full accent-[#6C4DFF]"
+                    />
+                  </label>
+
+                  <label className="space-y-1 text-xs text-[#9292A3]">
+                    <span className="flex justify-between">
+                      <span>Horizontal Offset (X)</span>
+                      <span className="tabular-nums text-[#F5F5F7]">
+                        {customization.imageX}px
+                      </span>
+                    </span>
+                    <input
+                      type="range"
+                      min={-90}
+                      max={90}
+                      value={customization.imageX}
+                      onChange={(e) =>
+                        setCustomization((c) => ({
+                          ...c,
+                          imageX: Number(e.target.value),
+                        }))
+                      }
+                      className="w-full accent-[#6C4DFF]"
+                    />
+                  </label>
+
+                  <div className="flex items-end">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      leftIcon={<FlipHorizontal2 className="h-3.5 w-3.5" />}
+                      onClick={() =>
+                        setCustomization((c) => ({ ...c, imageFlipX: !c.imageFlipX }))
+                      }
+                    >
+                      {customization.imageFlipX ? 'Flipped Horizontal' : 'Flip Horizontally'}
+                    </Button>
+                  </div>
                 </div>
               </div>
             )}

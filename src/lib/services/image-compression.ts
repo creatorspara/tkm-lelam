@@ -32,7 +32,7 @@ export async function compressImageToWebp(
       fit: 'inside',
       withoutEnlargement: true,
     })
-    .webp({ quality, effort: 4 })
+    .webp({ quality, alphaQuality: 92, effort: 4 })
     .toBuffer({ resolveWithObject: true });
 
   return {

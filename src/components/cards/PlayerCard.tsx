@@ -60,6 +60,7 @@ export interface PlayerCardStudioCustomization {
   imageX?: number; // px offset
   imageY?: number; // px offset
   imageFlipX?: boolean;
+  imageFit?: 'contain' | 'cover';
   secondImageScale?: number;
   secondImageX?: number;
   secondImageY?: number;
@@ -296,7 +297,12 @@ export function PlayerCard({
             <img
               src={player.photoUrl}
               alt={`${player.fullName} portrait`}
-              className="pointer-events-none h-full w-full object-contain object-bottom drop-shadow-[0_10px_22px_rgba(0,0,0,0.65)]"
+              className={cn(
+                'pointer-events-none h-full w-full drop-shadow-[0_10px_22px_rgba(0,0,0,0.65)]',
+                customization?.imageFit === 'cover'
+                  ? 'object-cover object-top'
+                  : 'object-contain object-bottom'
+              )}
             />
           ) : (
             <div className="flex h-full w-full flex-col items-center justify-center text-white/35">

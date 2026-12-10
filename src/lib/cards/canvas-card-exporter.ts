@@ -189,7 +189,14 @@ export async function renderPlayerCardToPngBlob(params: {
 
   const drawPortrait = async (
     url: string,
-    opts: { scale: number; x: number; y: number; flipX: boolean; alpha?: number }
+    opts: {
+      scale: number;
+      x: number;
+      y: number;
+      flipX: boolean;
+      fit?: 'contain' | 'cover';
+      alpha?: number;
+    }
   ) => {
     const img = await loadHtmlImage(url);
     if (!img) return;
@@ -199,11 +206,17 @@ export async function renderPlayerCardToPngBlob(params: {
     ctx.clip();
     ctx.globalAlpha = opts.alpha ?? 1;
 
-    const fitScale = Math.min(winW / img.width, winH / img.height);
+    const fitScale =
+      opts.fit === 'cover'
+        ? Math.max(winW / img.width, winH / img.height)
+        : Math.min(winW / img.width, winH / img.height);
     const drawW = img.width * fitScale * opts.scale;
     const drawH = img.height * fitScale * opts.scale;
     const cx = winX + winW / 2 + opts.x * SX;
-    const cy = winY + winH - drawH / 2 + opts.y * SY;
+    const cy =
+      opts.fit === 'cover'
+        ? winY + drawH / 2 + (winH - drawH) * 0.15 + opts.y * SY
+        : winY + winH - drawH / 2 + opts.y * SY;
 
     ctx.translate(cx, cy);
     if (opts.flipX) ctx.scale(-1, 1);
@@ -217,6 +230,7 @@ export async function renderPlayerCardToPngBlob(params: {
       x: customization.secondImageX ?? -24,
       y: customization.secondImageY ?? 8,
       flipX: Boolean(customization.secondImageFlipX),
+      fit: 'contain',
       alpha: 0.78,
     });
   }
@@ -227,6 +241,7 @@ export async function renderPlayerCardToPngBlob(params: {
       x: customization.imageX ?? 0,
       y: customization.imageY ?? 0,
       flipX: Boolean(customization.imageFlipX),
+      fit: customization.imageFit ?? 'contain',
       alpha: 1,
     });
   }
