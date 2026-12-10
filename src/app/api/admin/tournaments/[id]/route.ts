@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { getAuthSessionContext } from '@/lib/auth/session';
-import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { createSupabasePrivilegedClient } from '@/lib/supabase/admin';
 
 const UpdateTournamentSchema = z.object({
   status: z.enum(['active', 'suspended', 'completed']).optional(),
@@ -25,7 +25,7 @@ export async function PATCH(
     return NextResponse.json({ error: 'Invalid update payload.' }, { status: 400 });
   }
 
-  const admin = createSupabaseAdminClient();
+  const admin = await createSupabasePrivilegedClient();
   if (!admin) {
     return NextResponse.json({ error: 'Supabase admin client is not configured.' }, { status: 503 });
   }

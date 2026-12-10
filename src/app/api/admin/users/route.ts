@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { getAuthSessionContext } from '@/lib/auth/session';
-import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { createSupabasePrivilegedClient } from '@/lib/supabase/admin';
 
 const UpdateUserSchema = z.object({
   userId: z.string().uuid(),
@@ -25,7 +25,7 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: 'You cannot suspend your own Super Admin account.' }, { status: 400 });
   }
 
-  const admin = createSupabaseAdminClient();
+  const admin = await createSupabasePrivilegedClient();
   if (!admin) {
     return NextResponse.json({ error: 'Supabase admin client not configured.' }, { status: 503 });
   }

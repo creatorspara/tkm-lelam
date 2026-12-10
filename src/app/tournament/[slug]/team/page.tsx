@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { SiteHeaderServer } from '@/components/layout/SiteHeaderServer';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { getAuthSessionContext } from '@/lib/auth/session';
-import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { createSupabasePrivilegedClient } from '@/lib/supabase/admin';
 import { TeamOwnerWorkspace } from '@/components/tournament/TeamOwnerWorkspace';
 import type { LotWithPlayer } from '@/components/auction/AuctioneerConsole';
 import { EmptyState, Skeleton } from '@/components/ui/States';
@@ -36,9 +36,9 @@ async function TeamWorkspaceLoader({
     redirect(`/login?next=/tournament/${slug}/team`);
   }
 
-  const admin = createSupabaseAdminClient();
+  const admin = await createSupabasePrivilegedClient();
   if (!admin) {
-    return <EmptyState title="Service Role Key Missing" description="Configure SUPABASE_SERVICE_ROLE_KEY." />;
+    return <EmptyState title="Supabase Client Unavailable" description="Configure Supabase environment variables." />;
   }
 
   const { data: tournament } = await admin

@@ -1,14 +1,14 @@
 import { Suspense } from 'react';
 import { SiteHeaderServer } from '@/components/layout/SiteHeaderServer';
 import { SiteFooter } from '@/components/layout/SiteFooter';
-import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { createSupabasePublicClient } from '@/lib/supabase/public';
 import { HomeShowcase, type HomeTournamentPreview } from '@/components/home/HomeShowcase';
 
 async function HomeWithData() {
   let publishedTournaments: HomeTournamentPreview[] = [];
-  const admin = createSupabaseAdminClient();
-  if (admin) {
-    const { data } = await admin
+  const supabase = createSupabasePublicClient();
+  if (supabase) {
+    const { data } = await supabase
       .from('tournaments')
       .select('id, slug, name, season, venue, status')
       .eq('publication_status', 'published')

@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { SiteHeaderServer } from '@/components/layout/SiteHeaderServer';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { getAuthSessionContext, verifyTournamentAdminAccess } from '@/lib/auth/session';
-import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { createSupabasePrivilegedClient } from '@/lib/supabase/admin';
 import { getBgRemovalConfig } from '@/lib/env';
 import {
   TournamentAdminWorkspace,
@@ -42,9 +42,9 @@ async function AdminWorkspaceLoader({
     redirect(`/login?next=/tournament/${slug}/admin`);
   }
 
-  const admin = createSupabaseAdminClient();
+  const admin = await createSupabasePrivilegedClient();
   if (!admin) {
-    return <EmptyState title="Service Role Key Missing" description="Set SUPABASE_SERVICE_ROLE_KEY in server env." />;
+    return <EmptyState title="Supabase Client Unavailable" description="Configure Supabase environment variables." />;
   }
 
   const { data: tournament } = await admin

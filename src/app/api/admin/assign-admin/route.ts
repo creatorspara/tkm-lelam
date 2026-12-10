@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { getAuthSessionContext } from '@/lib/auth/session';
-import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { createSupabasePrivilegedClient } from '@/lib/supabase/admin';
 
 const AssignSchema = z.object({
   tournamentId: z.string().uuid(),
@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Valid tournament ID and admin email required.' }, { status: 400 });
   }
 
-  const admin = createSupabaseAdminClient();
+  const admin = await createSupabasePrivilegedClient();
   if (!admin) {
     return NextResponse.json({ error: 'Supabase admin client not configured.' }, { status: 503 });
   }
@@ -77,7 +77,7 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: 'Missing assignment id.' }, { status: 400 });
   }
 
-  const admin = createSupabaseAdminClient();
+  const admin = await createSupabasePrivilegedClient();
   if (!admin) {
     return NextResponse.json({ error: 'Supabase admin client not configured.' }, { status: 503 });
   }

@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { SiteHeaderServer } from '@/components/layout/SiteHeaderServer';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { getAuthSessionContext } from '@/lib/auth/session';
-import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { createSupabasePrivilegedClient } from '@/lib/supabase/admin';
 import { getBgRemovalConfig } from '@/lib/env';
 import { SuperAdminConsole, type AdminAssignmentItem } from '@/components/admin/SuperAdminConsole';
 import { EmptyState, Skeleton } from '@/components/ui/States';
@@ -40,12 +40,12 @@ async function SuperAdminContent() {
     );
   }
 
-  const admin = createSupabaseAdminClient();
+  const admin = await createSupabasePrivilegedClient();
   if (!admin) {
     return (
       <EmptyState
-        title="Service Role Key Missing"
-        description="Set SUPABASE_SERVICE_ROLE_KEY in your server environment to enable Super Admin operations."
+        title="Supabase Client Unavailable"
+        description="Configure Supabase environment variables to enable Super Admin operations."
       />
     );
   }

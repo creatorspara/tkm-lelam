@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { createSupabasePrivilegedClient } from '@/lib/supabase/admin';
+import { createSupabasePublicClient } from '@/lib/supabase/public';
 import { getAuthSessionContext, verifyTournamentAdminAccess } from '@/lib/auth/session';
 
 export async function GET(
@@ -7,7 +8,7 @@ export async function GET(
   context: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await context.params;
-  const admin = createSupabaseAdminClient();
+  const admin = (await createSupabasePrivilegedClient()) ?? createSupabasePublicClient();
   if (!admin) {
     return NextResponse.json({ error: 'Supabase not configured.' }, { status: 503 });
   }

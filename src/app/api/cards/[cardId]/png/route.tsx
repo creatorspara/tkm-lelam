@@ -1,6 +1,7 @@
 import { ImageResponse } from 'next/og';
 import { type NextRequest } from 'next/server';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { createSupabasePublicClient } from '@/lib/supabase/public';
 import { PLAYER_CARD_THEMES, type PlayerCardThemeId } from '@/brand/tokens';
 import { formatCurrencyINR } from '@/lib/utils';
 
@@ -9,12 +10,12 @@ export async function GET(
   context: { params: Promise<{ cardId: string }> }
 ) {
   const { cardId } = await context.params;
-  const admin = createSupabaseAdminClient();
-  if (!admin) {
+  const client = createSupabaseAdminClient() ?? createSupabasePublicClient();
+  if (!client) {
     return new Response('Supabase not configured', { status: 503 });
   }
 
-  const { data: card } = await admin
+  const { data: card } = await client
     .from('player_cards')
     .select('*, players(*), tournaments(name, season)')
     .eq('id', cardId)

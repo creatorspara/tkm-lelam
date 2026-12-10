@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { createSupabasePrivilegedClient } from '@/lib/supabase/admin';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 
 const BidSchema = z.object({
@@ -14,7 +14,7 @@ export async function POST(
 ) {
   const { slug } = await context.params;
   const supabase = await createSupabaseServerClient();
-  const admin = createSupabaseAdminClient();
+  const admin = await createSupabasePrivilegedClient();
   if (!supabase || !admin) {
     return NextResponse.json({ error: 'Supabase not configured.' }, { status: 503 });
   }

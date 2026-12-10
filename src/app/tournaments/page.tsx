@@ -3,20 +3,20 @@ import Link from 'next/link';
 import { Trophy, Radio, ArrowRight, Calendar, MapPin } from 'lucide-react';
 import { SiteHeaderServer } from '@/components/layout/SiteHeaderServer';
 import { SiteFooter } from '@/components/layout/SiteFooter';
-import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { createSupabasePublicClient } from '@/lib/supabase/public';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, Skeleton } from '@/components/ui/States';
 
 async function TournamentsList() {
-  const admin = createSupabaseAdminClient();
-  if (!admin) {
+  const supabase = createSupabasePublicClient();
+  if (!supabase) {
     return (
       <EmptyState
         icon={<Trophy className="h-5 w-5" />}
         title="Connect Supabase to Load Live Tournaments"
-        description="Configure NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, and SUPABASE_SERVICE_ROLE_KEY in .env.local, then run migrations in supabase/migrations/."
+        description="Configure NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in .env.local, then run migrations in supabase/migrations/."
         action={
           <Link href="/brand">
             <Button variant="secondary">Inspect TKM LELAM Brand Kit</Button>
@@ -26,7 +26,7 @@ async function TournamentsList() {
     );
   }
 
-  const { data: tournaments } = await admin
+  const { data: tournaments } = await supabase
     .from('tournaments')
     .select('id, slug, name, season, description, venue, auction_date, status, publication_status')
     .eq('publication_status', 'published')

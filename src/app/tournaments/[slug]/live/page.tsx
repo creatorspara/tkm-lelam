@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import { SiteHeaderServer } from '@/components/layout/SiteHeaderServer';
 import { SiteFooter } from '@/components/layout/SiteFooter';
-import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { createSupabasePublicClient } from '@/lib/supabase/public';
 import { PublicLiveViewer, type PublicTeamSummary } from '@/components/auction/PublicLiveViewer';
 import type { LotWithPlayer } from '@/components/auction/AuctioneerConsole';
 import { EmptyState, Skeleton } from '@/components/ui/States';
@@ -15,8 +15,8 @@ async function LiveViewerLoader({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const admin = createSupabaseAdminClient();
-  if (!admin) {
+  const supabase = createSupabasePublicClient();
+  if (!supabase) {
     return (
       <EmptyState
         title="Live Auction Feed Ready"
@@ -26,7 +26,7 @@ async function LiveViewerLoader({
     );
   }
 
-  const { data: tournament } = await admin
+  const { data: tournament } = await supabase
     .from('tournaments')
     .select('id, slug, name, season, venue, publication_status, status')
     .eq('slug', slug)
@@ -49,24 +49,24 @@ async function LiveViewerLoader({
     { data: bids },
     { data: purchases },
   ] = await Promise.all([
-    admin.from('auctions').select('*').eq('tournament_id', tournament.id).maybeSingle(),
-    admin
+    supabase.from('auctions').select('*').eq('tournament_id', tournament.id).maybeSingle(),
+    supabase
       .from('teams')
       .select('id, name, short_code, primary_color, max_squad_size')
       .eq('tournament_id', tournament.id)
       .order('name'),
-    admin
+    supabase
       .from('auction_players')
       .select('*, players(*)')
       .eq('tournament_id', tournament.id)
       .order('lot_order', { ascending: true }),
-    admin
+    supabase
       .from('bids')
       .select('id, auction_id, tournament_id, auction_player_id, player_id, team_id, bidder_user_id, amount, bid_source, created_at')
       .eq('tournament_id', tournament.id)
       .order('created_at', { ascending: false })
       .limit(25),
-    admin
+    supabase
       .from('purchases')
       .select('id, auction_id, tournament_id, auction_player_id, player_id, team_id, purchase_price, purchased_at, undone_at, undone_by')
       .eq('tournament_id', tournament.id)

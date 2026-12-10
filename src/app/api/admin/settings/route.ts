@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { getAuthSessionContext } from '@/lib/auth/session';
-import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { createSupabasePrivilegedClient } from '@/lib/supabase/admin';
 
 const SettingsSchema = z.object({
   key: z.string().min(2).max(64),
@@ -20,7 +20,7 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid settings payload.' }, { status: 400 });
   }
 
-  const admin = createSupabaseAdminClient();
+  const admin = await createSupabasePrivilegedClient();
   if (!admin) {
     return NextResponse.json({ error: 'Supabase admin client not configured.' }, { status: 503 });
   }

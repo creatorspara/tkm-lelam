@@ -1,6 +1,6 @@
 import 'server-only';
 import { NextResponse } from 'next/server';
-import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { createSupabasePrivilegedClient } from '@/lib/supabase/admin';
 import { verifyTournamentAdminAccess } from '@/lib/auth/session';
 import type { TournamentRow } from '@/types/database';
 
@@ -9,16 +9,16 @@ export async function requireTournamentAdminBySlug(slug: string): Promise<
       ok: true;
       tournament: TournamentRow;
       userId: string;
-      adminClient: NonNullable<ReturnType<typeof createSupabaseAdminClient>>;
+      adminClient: NonNullable<Awaited<ReturnType<typeof createSupabasePrivilegedClient>>>;
     }
   | { ok: false; response: NextResponse }
 > {
-  const adminClient = createSupabaseAdminClient();
+  const adminClient = await createSupabasePrivilegedClient();
   if (!adminClient) {
     return {
       ok: false,
       response: NextResponse.json(
-        { error: 'Supabase admin credentials are not configured.' },
+        { error: 'Supabase credentials are not configured.' },
         { status: 503 }
       ),
     };

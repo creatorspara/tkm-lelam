@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Radio, Users, CreditCard } from 'lucide-react';
 import { SiteHeaderServer } from '@/components/layout/SiteHeaderServer';
 import { SiteFooter } from '@/components/layout/SiteFooter';
-import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { createSupabasePublicClient } from '@/lib/supabase/public';
 import { PlayerCard } from '@/components/cards/PlayerCard';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
@@ -17,8 +17,8 @@ async function TournamentDetailLoader({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const admin = createSupabaseAdminClient();
-  if (!admin) {
+  const supabase = createSupabasePublicClient();
+  if (!supabase) {
     return (
       <EmptyState
         title="Supabase Configuration Required"
@@ -27,7 +27,7 @@ async function TournamentDetailLoader({
     );
   }
 
-  const { data: tournament } = await admin
+  const { data: tournament } = await supabase
     .from('tournaments')
     .select('id, slug, name, season, description, venue, max_squad_size, publication_status, status')
     .eq('slug', slug)
@@ -44,17 +44,17 @@ async function TournamentDetailLoader({
   }
 
   const [{ data: teams }, { data: players }, { data: auction }] = await Promise.all([
-    admin
+    supabase
       .from('teams')
       .select('id, name, short_code, primary_color, max_squad_size')
       .eq('tournament_id', tournament.id)
       .order('name'),
-    admin
+    supabase
       .from('players')
       .select('id, full_name, department, academic_year, jersey_number, position, base_price, sold_price, sold_to_team_id, auction_status, photo_cutout_url, photo_original_url, stats')
       .eq('tournament_id', tournament.id)
       .order('full_name'),
-    admin.from('auctions').select('status').eq('tournament_id', tournament.id).maybeSingle(),
+    supabase.from('auctions').select('status').eq('tournament_id', tournament.id).maybeSingle(),
   ]);
 
   const teamMap = new Map((teams ?? []).map((t) => [t.id, t]));
