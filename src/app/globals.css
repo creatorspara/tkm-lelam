@@ -1,0 +1,127 @@
+@import "tailwindcss";
+
+:root {
+  /* TKM LELAM Brand Tokens */
+  --tkm-purple: #6C4DFF;
+  --tkm-purple-hover: #7C61FF;
+  --tkm-purple-active: #5B3CE6;
+  --tkm-purple-secondary: #A78BFA;
+  --tkm-lavender: #D1C4FF;
+
+  --tkm-bg: #0A0A0F;
+  --tkm-surface: #12121A;
+  --tkm-elevated: #191923;
+  --tkm-hover: #21212E;
+
+  --tkm-border: #292936;
+  --tkm-border-subtle: #1E1E29;
+
+  --tkm-white: #F5F5F7;
+  --tkm-muted: #9292A3;
+  --tkm-subtle: #6B6B7D;
+
+  --tkm-success: #27C98A;
+  --tkm-warning: #F2B84B;
+  --tkm-danger: #F06464;
+
+  /* Spacing & Radius */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
+}
+
+@theme inline {
+  --color-background: var(--tkm-bg);
+  --color-foreground: var(--tkm-white);
+  --color-surface: var(--tkm-surface);
+  --color-elevated: var(--tkm-elevated);
+  --color-border: var(--tkm-border);
+  --color-muted: var(--tkm-muted);
+  --color-primary: var(--tkm-purple);
+  --color-secondary: var(--tkm-purple-secondary);
+  --color-lavender: var(--tkm-lavender);
+  --color-success: var(--tkm-success);
+  --color-warning: var(--tkm-warning);
+  --color-danger: var(--tkm-danger);
+
+  --font-sans: var(--font-sora), "Noto Sans Malayalam", system-ui, -apple-system, sans-serif;
+  --font-malayalam: var(--font-malayalam), var(--font-sora), sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+html {
+  color-scheme: dark;
+  background-color: var(--tkm-bg);
+  color: var(--tkm-white);
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--tkm-bg);
+  color: var(--tkm-white);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Tabular numbers for currency, countdowns, and statistics */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-malayalam {
+  font-family: var(--font-malayalam);
+}
+
+/* Pitch Geometry subtle background grid */
+.bg-pitch-geometry {
+  background-image:
+    linear-gradient(to right, rgba(108, 77, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(108, 77, 255, 0.06) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Dynamic Chevron subtle diagonal motif */
+.bg-chevron-grid {
+  background-image: repeating-linear-gradient(
+    -35deg,
+    rgba(167, 139, 250, 0.035) 0px,
+    rgba(167, 139, 250, 0.035) 1px,
+    transparent 1px,
+    transparent 24px
+  );
+}
+
+/* Accessible Focus Rings */
+:focus-visible {
+  outline: 2px solid var(--tkm-lavender);
+  outline-offset: 2px;
+}
+
+/* Custom sleek dark scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--tkm-bg);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--tkm-border);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3B3B4D;
+}
+
+/* Respect user motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

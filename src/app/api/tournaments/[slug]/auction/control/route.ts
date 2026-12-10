@@ -1,0 +1,92 @@
+import { NextResponse, type NextRequest } from 'next/server';
+import { z } from 'zod';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { requireTournamentAdminBySlug } from '@/lib/auth/tournament-guard';
+
+const ControlSchema = z.object({
+  action: z.enum([
+    'start',
+    'pause',
+    'resume',
+    'next_player',
+    'mark_sold',
+    'mark_unsold',
+    'undo_last',
+    'complete',
+  ]),
+  lotId: z.string().uuid().optional(),
+});
+
+export async function POST(
+  request: NextRequest,
+  context: { params: Promise<{ slug: string }> }
+) {
+  const { slug } = await context.params;
+  const guard = await requireTournamentAdminBySlug(slug);
+  if (!guard.ok) return guard.response;
+
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) {
+    return NextResponse.json({ error: 'Supabase not configured.' }, { status: 503 });
+  }
+
+  const body = await request.json().catch(() => null);
+  const parsed = ControlSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: 'Invalid auction control action.' }, { status: 400 });
+  }
+
+  const { data: auction } = await guard.adminClient
+    .from('auctions')
+    .select('id')
+    .eq('tournament_id', guard.tournament.id)
+    .maybeSingle();
+
+  if (!auction) {
+    return NextResponse.json({ error: 'Auction record not found for tournament.' }, { status: 404 });
+  }
+
+  const { action, lotId } = parsed.data;
+
+  if (action === 'mark_sold') {
+    const { data, error } = await supabase.rpc('mark_player_sold', {
+      p_auction_id: auction.id,
+    });
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    return NextResponse.json({ outcome: 'sold', result: data });
+  }
+
+  if (action === 'mark_unsold') {
+    const { data, error } = await supabase.rpc('mark_player_unsold', {
+      p_auction_id: auction.id,
+    });
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    return NextResponse.json({ outcome: 'unsold', result: data });
+  }
+
+  if (action === 'undo_last') {
+    const { data, error } = await supabase.rpc('undo_last_auction_transaction', {
+      p_auction_id: auction.id,
+    });
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    return NextResponse.json({ outcome: 'undone', result: data });
+  }
+
+  const { data, error } = await supabase.rpc('control_auction', {
+    p_auction_id: auction.id,
+    p_action: action,
+    p_lot_id: lotId ?? null,
+  });
+
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 400 });
+  }
+
+  return NextResponse.json({ outcome: action, result: data });
+}

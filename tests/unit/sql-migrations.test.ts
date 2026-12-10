@@ -1,0 +1,49 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, it, expect } from 'vitest';
+
+const migrationsDir = path.resolve(__dirname, '../../supabase/migrations');
+
+describe('Supabase Migrations & Security Invariants', () => {
+  const m1 = fs.readFileSync(path.join(migrationsDir, '0001_initial_schema.sql'), 'utf8');
+  const m2 = fs.readFileSync(path.join(migrationsDir, '0002_rpc_and_security.sql'), 'utf8');
+  const m4 = fs.readFileSync(path.join(migrationsDir, '0004_auction_control_rpc.sql'), 'utf8');
+
+  const requiredTables = [
+    'profiles',
+    'tournaments',
+    'tournament_admins',
+    'teams',
+    'team_members',
+    'team_join_codes',
+    'players',
+    'player_cards',
+    'auctions',
+    'auction_players',
+    'bids',
+    'purchases',
+    'audit_logs',
+  ];
+
+  it('defines all 13 core database entities with RLS enabled', () => {
+    for (const table of requiredTables) {
+      expect(m1).toContain(`CREATE TABLE IF NOT EXISTS public.${table}`);
+      expect(m1).toContain(`ALTER TABLE public.${table} ENABLE ROW LEVEL SECURITY`);
+    }
+  });
+
+  it('implements atomic SECURITY DEFINER RPCs with FOR UPDATE locking', () => {
+    expect(m2).toContain('CREATE OR REPLACE FUNCTION public.claim_team_with_code');
+    expect(m2).toContain('CREATE OR REPLACE FUNCTION public.place_auction_bid');
+    expect(m2).toContain('CREATE OR REPLACE FUNCTION public.mark_player_sold');
+    expect(m2).toContain('CREATE OR REPLACE FUNCTION public.mark_player_unsold');
+    expect(m2).toContain('CREATE OR REPLACE FUNCTION public.undo_last_auction_transaction');
+    expect(m4).toContain('CREATE OR REPLACE FUNCTION public.control_auction');
+    expect(m2).toContain('FOR UPDATE');
+  });
+
+  it('enforces single owner per tournament and prevents duplicate active purchases', () => {
+    expect(m1).toContain('uq_teams_owner_per_tournament');
+    expect(m1).toContain('uq_active_purchase_per_player');
+  });
+});
