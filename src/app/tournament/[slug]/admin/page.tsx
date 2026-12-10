@@ -5,7 +5,7 @@ import { SiteHeaderServer } from '@/components/layout/SiteHeaderServer';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { getAuthSessionContext, verifyTournamentAdminAccess } from '@/lib/auth/session';
 import { createSupabasePrivilegedClient } from '@/lib/supabase/admin';
-import { getBgRemovalConfig } from '@/lib/env';
+import { getBgRemovalConfig, getBackblazeB2Config } from '@/lib/env';
 import {
   TournamentAdminWorkspace,
   type JoinCodeSummary,
@@ -110,6 +110,7 @@ async function AdminWorkspaceLoader({
       bids={(bids as BidRow[]) ?? []}
       purchases={(purchases as PurchaseRow[]) ?? []}
       bgRemovalProvider={getBgRemovalConfig().provider}
+      storageProvider={getBackblazeB2Config().configured ? `Backblaze B2 (${getBackblazeB2Config().bucketName})` : 'Supabase Storage (B2 keys pending)'}
     />
   );
 }

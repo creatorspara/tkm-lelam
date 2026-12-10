@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { requireTournamentAdminBySlug } from '@/lib/auth/tournament-guard';
 import { removePlayerPhotoBackground } from '@/lib/services/background-removal';
+import { uploadHeavyObject } from '@/lib/services/object-storage';
 
 const ALLOWED_MIME = new Set(['image/png', 'image/jpeg', 'image/webp']);
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -52,61 +53,59 @@ export async function POST(
 
   const bytes = Buffer.from(await file.arrayBuffer());
   const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
-  const originalPath = `${guard.tournament.id}/${playerId}/original-${Date.now()}.${ext}`;
+  const originalKey = `players/${guard.tournament.id}/${playerId}/original-${Date.now()}.${ext}`;
 
-  const { error: uploadErr } = await guard.adminClient.storage
-    .from('player-photos')
-    .upload(originalPath, bytes, {
+  let originalUpload;
+  try {
+    originalUpload = await uploadHeavyObject({
+      key: originalKey,
+      buffer: bytes,
       contentType: file.type,
-      upsert: true,
+      supabaseClient: guard.adminClient,
+      supabaseBucket: 'player-photos',
     });
-
-  if (uploadErr) {
+  } catch (err) {
     return NextResponse.json(
-      { error: `Storage upload failed: ${uploadErr.message}` },
+      { error: err instanceof Error ? err.message : 'Object storage upload failed.' },
       { status: 500 }
     );
   }
-
-  const { data: originalPublic } = guard.adminClient.storage
-    .from('player-photos')
-    .getPublicUrl(originalPath);
 
   // Run configurable background removal
   const bgResult = await removePlayerPhotoBackground(bytes, `${playerId}.${ext}`);
   let cutoutUrl: string | null = null;
 
   if (bgResult.status === 'completed' && bgResult.cutoutBuffer) {
-    const cutoutPath = `${guard.tournament.id}/${playerId}/cutout-${Date.now()}.png`;
-    const { error: cutoutErr } = await guard.adminClient.storage
-      .from('player-photos')
-      .upload(cutoutPath, bgResult.cutoutBuffer, {
+    const cutoutKey = `players/${guard.tournament.id}/${playerId}/cutout-${Date.now()}.png`;
+    try {
+      const cutoutUpload = await uploadHeavyObject({
+        key: cutoutKey,
+        buffer: bgResult.cutoutBuffer,
         contentType: 'image/png',
-        upsert: true,
+        supabaseClient: guard.adminClient,
+        supabaseBucket: 'player-photos',
       });
-
-    if (!cutoutErr) {
-      const { data: cutoutPublic } = guard.adminClient.storage
-        .from('player-photos')
-        .getPublicUrl(cutoutPath);
-      cutoutUrl = cutoutPublic.publicUrl;
+      cutoutUrl = cutoutUpload.url;
+    } catch {
+      cutoutUrl = null;
     }
   }
 
   await guard.adminClient
     .from('players')
     .update({
-      photo_original_url: originalPublic.publicUrl,
+      photo_original_url: originalUpload.url,
       photo_cutout_url: cutoutUrl,
       bg_removal_status: bgResult.status,
     })
     .eq('id', playerId);
 
   return NextResponse.json({
-    photoOriginalUrl: originalPublic.publicUrl,
+    photoOriginalUrl: originalUpload.url,
     photoCutoutUrl: cutoutUrl,
+    storageProvider: originalUpload.provider,
     bgRemovalStatus: bgResult.status,
     bgRemovalProvider: bgResult.provider,
-    message: bgResult.message,
+    message: `${bgResult.message} Stored via ${originalUpload.provider}.`,
   });
 }

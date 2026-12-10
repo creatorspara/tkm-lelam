@@ -2,6 +2,7 @@ import { ImageResponse } from 'next/og';
 import { type NextRequest } from 'next/server';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { createSupabasePublicClient } from '@/lib/supabase/public';
+import { resolveImageUrlForCardRenderer } from '@/lib/services/object-storage';
 import { PLAYER_CARD_THEMES, type PlayerCardThemeId } from '@/brand/tokens';
 import { formatCurrencyINR } from '@/lib/utils';
 
@@ -39,7 +40,8 @@ export async function GET(
   };
   const tournament = card.tournaments as { name: string; season: string } | null;
   const theme = PLAYER_CARD_THEMES[(card.theme as PlayerCardThemeId) || 'classic_purple'];
-  const photo = player.photo_cutout_url || player.photo_original_url;
+  const rawPhoto = player.photo_cutout_url || player.photo_original_url;
+  const photo = await resolveImageUrlForCardRenderer(rawPhoto);
   const stats = player.stats ?? {};
 
   return new ImageResponse(

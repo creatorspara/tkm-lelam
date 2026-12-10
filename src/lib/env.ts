@@ -45,6 +45,39 @@ export function getBgRemovalConfig(): BgRemovalConfig {
   return { provider: 'unconfigured' };
 }
 
+export interface BackblazeB2Config {
+  configured: boolean;
+  endpoint: string;
+  region: string;
+  bucketName: string;
+  keyId?: string;
+  applicationKey?: string;
+  publicBaseUrl?: string;
+}
+
+export function getBackblazeB2Config(): BackblazeB2Config {
+  const rawEndpoint =
+    process.env.B2_S3_ENDPOINT || 'https://s3.ca-east-006.backblazeb2.com';
+  const endpoint = rawEndpoint.startsWith('http')
+    ? rawEndpoint.replace(/\/$/, '')
+    : `https://${rawEndpoint.replace(/\/$/, '')}`;
+  const region = process.env.B2_REGION || 'ca-east-006';
+  const bucketName = process.env.B2_BUCKET_NAME || 'tkm-lelam';
+  const keyId = process.env.B2_KEY_ID;
+  const applicationKey = process.env.B2_APPLICATION_KEY;
+  const publicBaseUrl = process.env.B2_PUBLIC_BASE_URL?.replace(/\/$/, '');
+
+  return {
+    configured: Boolean(keyId && applicationKey && bucketName && endpoint),
+    endpoint,
+    region,
+    bucketName,
+    keyId,
+    applicationKey,
+    publicBaseUrl,
+  };
+}
+
 export function getAppUrl(): string {
   if (process.env.NEXT_PUBLIC_APP_URL) {
     return process.env.NEXT_PUBLIC_APP_URL.replace(/\/$/, '');
