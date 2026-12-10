@@ -1,9 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { requireTournamentAdminBySlug } from '@/lib/auth/tournament-guard';
+import { compressImageToWebp } from '@/lib/services/image-compression';
 import { uploadHeavyObject } from '@/lib/services/object-storage';
 
-const ALLOWED_MIME = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml']);
-const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_BYTES = 8 * 1024 * 1024;
 
 export async function POST(
   request: NextRequest,
@@ -26,26 +26,41 @@ export async function POST(
     return NextResponse.json({ error: 'Image file is required.' }, { status: 400 });
   }
 
-  if (!ALLOWED_MIME.has(file.type)) {
+  if (!file.type.startsWith('image/')) {
     return NextResponse.json(
-      { error: 'Unsupported file type. Upload PNG, JPG, WEBP, or SVG.' },
+      { error: 'Unsupported file type. Upload an image file.' },
       { status: 400 }
     );
   }
 
   if (file.size > MAX_BYTES) {
-    return NextResponse.json({ error: 'Logo exceeds 5 MB maximum upload limit.' }, { status: 400 });
+    return NextResponse.json({ error: 'Logo exceeds 8 MB maximum upload limit.' }, { status: 400 });
   }
 
-  const bytes = Buffer.from(await file.arrayBuffer());
-  const ext =
-    file.type === 'image/png'
-      ? 'png'
-      : file.type === 'image/webp'
-        ? 'webp'
-        : file.type === 'image/svg+xml'
-          ? 'svg'
-          : 'jpg';
+  const rawBytes = Buffer.from(await file.arrayBuffer());
+  const isSvg = file.type === 'image/svg+xml';
+
+  let uploadBuffer: Buffer = rawBytes;
+  let contentType: string = file.type;
+  let ext = 'svg';
+
+  if (!isSvg) {
+    try {
+      const compressed = await compressImageToWebp(rawBytes, {
+        maxWidth: 768,
+        maxHeight: 768,
+        quality: 86,
+      });
+      uploadBuffer = compressed.buffer;
+      contentType = 'image/webp';
+      ext = 'webp';
+    } catch {
+      return NextResponse.json(
+        { error: 'Unable to process image format. Try PNG, JPG, WEBP, or SVG.' },
+        { status: 400 }
+      );
+    }
+  }
 
   const key =
     assetType === 'team_logo' && teamId
@@ -55,8 +70,8 @@ export async function POST(
   try {
     const uploaded = await uploadHeavyObject({
       key,
-      buffer: bytes,
-      contentType: file.type,
+      buffer: uploadBuffer,
+      contentType,
     });
 
     if (assetType === 'team_logo' && teamId) {

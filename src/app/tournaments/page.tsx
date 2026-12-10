@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
-import { Trophy, Radio, ArrowRight, Calendar, MapPin } from 'lucide-react';
+import { Trophy, Radio, ArrowRight, Calendar, MapPin, UserPlus } from 'lucide-react';
 import { SiteHeaderServer } from '@/components/layout/SiteHeaderServer';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { createSupabasePublicClient } from '@/lib/supabase/public';
@@ -28,7 +28,7 @@ async function TournamentsList() {
 
   const { data: tournaments } = await supabase
     .from('tournaments')
-    .select('id, slug, name, season, description, venue, auction_date, status, publication_status')
+    .select('id, slug, name, season, description, venue, auction_date, status, registration_status, publication_status')
     .eq('publication_status', 'published')
     .neq('status', 'suspended')
     .order('created_at', { ascending: false });
@@ -79,15 +79,22 @@ async function TournamentsList() {
                 </p>
               )}
             </div>
-            <div className="flex items-center gap-2 pt-2">
+            <div className="flex flex-wrap items-center gap-2 pt-2">
               <Link href={`/tournaments/${t.slug}`} className="flex-1">
                 <Button variant="secondary" size="sm" className="w-full" rightIcon={<ArrowRight className="h-3.5 w-3.5" />}>
                   Overview
                 </Button>
               </Link>
+              {t.registration_status === 'open' && (
+                <Link href={`/tournaments/${t.slug}/register`}>
+                  <Button variant="outline" size="sm" leftIcon={<UserPlus className="h-3.5 w-3.5" />}>
+                    Register
+                  </Button>
+                </Link>
+              )}
               <Link href={`/tournaments/${t.slug}/live`}>
                 <Button variant="primary" size="sm" leftIcon={<Radio className="h-3.5 w-3.5" />}>
-                  Live View
+                  Live
                 </Button>
               </Link>
             </div>

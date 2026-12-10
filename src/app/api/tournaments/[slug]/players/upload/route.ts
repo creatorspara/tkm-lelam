@@ -1,10 +1,10 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { requireTournamentAdminBySlug } from '@/lib/auth/tournament-guard';
 import { removePlayerPhotoBackground } from '@/lib/services/background-removal';
+import { compressImageToWebp } from '@/lib/services/image-compression';
 import { uploadHeavyObject } from '@/lib/services/object-storage';
 
-const ALLOWED_MIME = new Set(['image/png', 'image/jpeg', 'image/webp']);
-const MAX_BYTES = 8 * 1024 * 1024;
+const MAX_BYTES = 10 * 1024 * 1024;
 
 export async function POST(
   request: NextRequest,
@@ -26,16 +26,16 @@ export async function POST(
     return NextResponse.json({ error: 'playerId and file are required.' }, { status: 400 });
   }
 
-  if (!ALLOWED_MIME.has(file.type)) {
+  if (!file.type.startsWith('image/')) {
     return NextResponse.json(
-      { error: 'Unsupported file type. Upload PNG, JPG, or WEBP.' },
+      { error: 'Unsupported file type. Upload an image file.' },
       { status: 400 }
     );
   }
 
   if (file.size > MAX_BYTES) {
     return NextResponse.json(
-      { error: 'Image exceeds 8 MB maximum upload limit.' },
+      { error: 'Image exceeds 10 MB maximum upload limit.' },
       { status: 400 }
     );
   }
@@ -51,16 +51,29 @@ export async function POST(
     return NextResponse.json({ error: 'Player not found in this tournament.' }, { status: 404 });
   }
 
-  const bytes = Buffer.from(await file.arrayBuffer());
-  const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
-  const originalKey = `players/${guard.tournament.id}/${playerId}/original-${Date.now()}.${ext}`;
+  const rawBytes = Buffer.from(await file.arrayBuffer());
+  let compressed;
+  try {
+    compressed = await compressImageToWebp(rawBytes, {
+      maxWidth: 1024,
+      maxHeight: 1024,
+      quality: 82,
+    });
+  } catch {
+    return NextResponse.json(
+      { error: 'Unable to decode uploaded image. Try PNG, JPG, or WEBP.' },
+      { status: 400 }
+    );
+  }
+
+  const originalKey = `players/${guard.tournament.id}/${playerId}/original-${Date.now()}.webp`;
 
   let originalUpload;
   try {
     originalUpload = await uploadHeavyObject({
       key: originalKey,
-      buffer: bytes,
-      contentType: file.type,
+      buffer: compressed.buffer,
+      contentType: 'image/webp',
     });
   } catch (err) {
     return NextResponse.json(
@@ -69,17 +82,21 @@ export async function POST(
     );
   }
 
-  // Run configurable background removal
-  const bgResult = await removePlayerPhotoBackground(bytes, `${playerId}.${ext}`);
+  const bgResult = await removePlayerPhotoBackground(compressed.buffer, `${playerId}.webp`);
   let cutoutUrl: string | null = null;
 
   if (bgResult.status === 'completed' && bgResult.cutoutBuffer) {
-    const cutoutKey = `players/${guard.tournament.id}/${playerId}/cutout-${Date.now()}.png`;
+    const cutoutKey = `players/${guard.tournament.id}/${playerId}/cutout-${Date.now()}.webp`;
     try {
+      const cutoutWebp = await compressImageToWebp(bgResult.cutoutBuffer, {
+        maxWidth: 1024,
+        maxHeight: 1024,
+        quality: 86,
+      });
       const cutoutUpload = await uploadHeavyObject({
         key: cutoutKey,
-        buffer: bgResult.cutoutBuffer,
-        contentType: 'image/png',
+        buffer: cutoutWebp.buffer,
+        contentType: 'image/webp',
       });
       cutoutUrl = cutoutUpload.url;
     } catch {
@@ -100,8 +117,12 @@ export async function POST(
     photoOriginalUrl: originalUpload.url,
     photoCutoutUrl: cutoutUrl,
     storageProvider: originalUpload.provider,
+    compression: {
+      originalBytes: compressed.originalBytes,
+      compressedBytes: compressed.compressedBytes,
+    },
     bgRemovalStatus: bgResult.status,
     bgRemovalProvider: bgResult.provider,
-    message: `${bgResult.message} Stored via ${originalUpload.provider}.`,
+    message: `Compressed to WebP (${Math.round(compressed.compressedBytes / 1024)} KB) & stored via ${originalUpload.provider}.`,
   });
 }

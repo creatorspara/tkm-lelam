@@ -9,6 +9,7 @@ describe('Supabase Migrations & Security Invariants', () => {
   const m2 = fs.readFileSync(path.join(migrationsDir, '0002_rpc_and_security.sql'), 'utf8');
   const m4 = fs.readFileSync(path.join(migrationsDir, '0004_auction_control_rpc.sql'), 'utf8');
   const m7 = fs.readFileSync(path.join(migrationsDir, '0007_tournament_admin_creation_limit.sql'), 'utf8');
+  const m8 = fs.readFileSync(path.join(migrationsDir, '0008_public_player_registration.sql'), 'utf8');
 
   const requiredTables = [
     'profiles',
@@ -52,5 +53,11 @@ describe('Supabase Migrations & Security Invariants', () => {
     expect(m7).toContain('CREATE OR REPLACE FUNCTION public.create_tournament_as_admin');
     expect(m7).toContain('pg_advisory_xact_lock');
     expect(m7).toContain('at most 1 active tournament at a time');
+  });
+
+  it('defines public player self-registration RPC restricted to open tournaments', () => {
+    expect(m8).toContain('CREATE OR REPLACE FUNCTION public.register_player_for_tournament');
+    expect(m8).toContain('SECURITY DEFINER');
+    expect(m8).toContain("registration_status <> 'open'");
   });
 });

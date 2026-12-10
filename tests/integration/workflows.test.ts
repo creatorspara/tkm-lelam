@@ -173,4 +173,16 @@ describe('End-to-End Platform Workflow & Isolation Guarantees', () => {
     const res = await POST(req as never);
     expect([401, 503]).toContain(res.status);
   });
+
+  it('enforces boundary validation on public player self-registration', async () => {
+    const { POST } = await import('@/app/api/tournaments/[slug]/register-player/route');
+    const req = new Request('http://localhost/api/tournaments/nonexistent-slug/register-player', {
+      method: 'POST',
+      body: new FormData(),
+    });
+    const res = await POST(req as never, {
+      params: Promise.resolve({ slug: 'nonexistent-slug' }),
+    });
+    expect([400, 404, 503]).toContain(res.status);
+  });
 });

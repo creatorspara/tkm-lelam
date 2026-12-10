@@ -37,6 +37,7 @@ import type {
 import type { PlayerCardThemeId } from '@/brand/tokens';
 import { PLAYER_CARD_THEMES } from '@/brand/tokens';
 import { parseBulkPlayersCsv, SAMPLE_PLAYERS_CSV } from '@/lib/domain/auction-rules';
+import { compressImageFileInBrowser } from '@/lib/utils/client-image-compress';
 import { AuctioneerConsole, type LotWithPlayer } from '@/components/auction/AuctioneerConsole';
 import { PlayerCard } from '@/components/cards/PlayerCard';
 import { Tabs } from '@/components/ui/Tabs';
@@ -334,12 +335,16 @@ export function TournamentAdminWorkspace({
     }
   };
 
-  const uploadPlayerPhoto = async (playerId: string, file: File) => {
+  const uploadPlayerPhoto = async (playerId: string, rawFile: File) => {
     setUploadingPlayerId(playerId);
     try {
+      const compressedFile = await compressImageFileInBrowser(rawFile, {
+        maxDimension: 1024,
+        quality: 0.84,
+      });
       const fd = new FormData();
       fd.append('playerId', playerId);
-      fd.append('file', file);
+      fd.append('file', compressedFile);
       const res = await fetch(`/api/tournaments/${tournament.slug}/players/upload`, {
         method: 'POST',
         body: fd,
@@ -351,7 +356,7 @@ export function TournamentAdminWorkspace({
       }
       pushToast({
         tone: json.bgRemovalStatus === 'completed' ? 'success' : 'info',
-        title: 'Photo uploaded',
+        title: 'Photo compressed to WebP & stored in B2',
         description: json.message,
       });
       refresh();
@@ -874,6 +879,38 @@ export function TournamentAdminWorkspace({
       {/* 5. PLAYER REGISTRATION */}
       {activeTab === 'players' && (
         <div className="space-y-6">
+          <Card className="border-[#6C4DFF]/35 bg-[#12121A]">
+            <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4">
+              <div>
+                <p className="text-xs font-semibold text-[#F5F5F7]">
+                  Public Player Self-Registration Link
+                </p>
+                <p className="text-[11px] text-[#9292A3]">
+                  Share this link so players can register themselves with WebP-compressed portraits stored in Backblaze B2 (Registration status: <strong className="text-[#D1C4FF]">{tournament.registration_status}</strong>).
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    const url = `${window.location.origin}/tournaments/${tournament.slug}/register`;
+                    void navigator.clipboard.writeText(url);
+                    pushToast({ tone: 'success', title: 'Registration link copied!', description: url });
+                  }}
+                  leftIcon={<Copy className="h-3.5 w-3.5" />}
+                >
+                  Copy Player Registration Link
+                </Button>
+                <Link href={`/tournaments/${tournament.slug}/register`} target="_blank">
+                  <Button size="sm" variant="outline" rightIcon={<ExternalLink className="h-3.5 w-3.5" />}>
+                    Open Form
+                  </Button>
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
+
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <Card className="lg:col-span-6">
               <CardHeader>
@@ -1067,7 +1104,7 @@ export function TournamentAdminWorkspace({
                         {uploadingPlayerId === p.id ? 'Uploading...' : 'Upload Photo'}
                         <input
                           type="file"
-                          accept="image/png,image/jpeg,image/webp"
+                          accept="image/*"
                           className="sr-only"
                           onChange={(e) => {
                             const f = e.target.files?.[0];

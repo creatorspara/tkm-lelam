@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
-import { Radio, Users, CreditCard } from 'lucide-react';
+import { Radio, Users, CreditCard, UserPlus } from 'lucide-react';
 import { SiteHeaderServer } from '@/components/layout/SiteHeaderServer';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { createSupabasePublicClient } from '@/lib/supabase/public';
@@ -29,7 +29,7 @@ async function TournamentDetailLoader({
 
   const { data: tournament } = await supabase
     .from('tournaments')
-    .select('id, slug, name, season, description, venue, max_squad_size, publication_status, status')
+    .select('id, slug, name, season, description, venue, max_squad_size, registration_status, publication_status, status')
     .eq('slug', slug)
     .maybeSingle();
 
@@ -75,11 +75,20 @@ async function TournamentDetailLoader({
             {tournament.description || 'Official TKM LELAM tournament & auction.'}
           </p>
         </div>
-        <Link href={`/tournaments/${tournament.slug}/live`}>
-          <Button size="lg" leftIcon={<Radio className="h-4 w-4" />}>
-            Watch Live Auction
-          </Button>
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          {tournament.registration_status === 'open' && (
+            <Link href={`/tournaments/${tournament.slug}/register`}>
+              <Button size="lg" variant="secondary" leftIcon={<UserPlus className="h-4 w-4" />}>
+                Register as Player
+              </Button>
+            </Link>
+          )}
+          <Link href={`/tournaments/${tournament.slug}/live`}>
+            <Button size="lg" leftIcon={<Radio className="h-4 w-4" />}>
+              Watch Live Auction
+            </Button>
+          </Link>
+        </div>
       </div>
 
       {/* Franchises */}
