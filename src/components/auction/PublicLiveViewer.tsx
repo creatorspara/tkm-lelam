@@ -270,9 +270,81 @@ export function PublicLiveViewer({
     ? bids.filter((b) => b.auction_player_id === currentLot.id)
     : [];
   const resolvedCount = lots.filter((l) => l.status === 'sold' || l.status === 'unsold').length;
+  const showSponsorStage =
+    Boolean(auction?.is_break) ||
+    ((!currentLot || !currentPlayer) && auction?.status !== 'completed');
 
   return (
     <div className="relative flex min-h-dvh lg:h-dvh w-full flex-col overflow-x-hidden lg:overflow-hidden bg-[#0A0A0F]">
+      {/* Full-Screen Broadcast Sponsor Loop Takeover (Idle / Stage Ready / Break Time) */}
+      <AnimatePresence>
+        {showSponsorStage && (
+          <motion.div
+            key="sponsor-full-stage"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.35 }}
+            className="fixed inset-0 z-30 h-dvh w-screen overflow-hidden bg-[#050508]"
+          >
+            <iframe
+              src="/media/sponsor-loop.html"
+              title="TKM LELAM Broadcast Sponsor Loop"
+              className="h-full w-full border-0 pointer-events-none"
+            />
+
+            {/* Unobtrusive Top-Right Projector Controls (dims when idle) */}
+            <div className="absolute right-4 top-4 z-40 flex items-center gap-2 opacity-35 transition-opacity duration-200 hover:opacity-100">
+              <button
+                type="button"
+                onClick={toggleProjectorMode}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#6C4DFF]/50 bg-[#0A0A0F]/80 px-3 py-1.5 text-[11px] font-semibold text-[#F5F5F7] backdrop-blur-md hover:bg-[#6C4DFF]"
+              >
+                {isFullscreen ? (
+                  <>
+                    <Minimize2 className="h-3.5 w-3.5" />
+                    <span>Exit Fullscreen</span>
+                  </>
+                ) : (
+                  <>
+                    <Maximize2 className="h-3.5 w-3.5" />
+                    <span>Presentation</span>
+                  </>
+                )}
+              </button>
+              <Link
+                href={`/tournaments/${tournament.slug}`}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#292936] bg-[#0A0A0F]/80 px-2.5 py-1.5 text-[11px] font-semibold text-[#9292A3] backdrop-blur-md hover:text-[#F5F5F7] hover:border-[#6C4DFF]"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Exit</span>
+              </Link>
+            </div>
+
+            {/* Subtle Bottom Broadcast Stage Status Pill */}
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center justify-end bg-gradient-to-t from-[#050508]/85 via-[#050508]/35 to-transparent px-6 pb-6 pt-16 text-center">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[#6C4DFF]/40 bg-[#12121A]/80 px-4 py-1.5 backdrop-blur-md">
+                <span
+                  className={cn(
+                    'h-2 w-2 rounded-full animate-pulse',
+                    auction?.is_break ? 'bg-[#F2B84B]' : 'bg-[#6C4DFF]'
+                  )}
+                />
+                <span className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#F5F5F7]">
+                  {auction?.is_break
+                    ? 'Break Time · Intermission'
+                    : 'Auction Broadcast Stage Ready'}
+                </span>
+              </div>
+              <p className="mt-2 max-w-2xl text-xs font-medium text-[#D1C4FF]/80 sm:text-sm">
+                {auction?.is_break
+                  ? 'The auctioneer has paused the stage for a short break. Live bidding resumes shortly.'
+                  : 'When the Auctioneer presents the next player, their trading card, live valuation, and countdown appear here automatically.'}
+              </p>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
       {/* Subtle Brand Architectural Backdrops */}
       <PitchGeometryBackdrop className="pointer-events-none absolute inset-0 h-full w-full opacity-20" />
       <DynamicChevronBackdrop className="pointer-events-none absolute inset-x-0 bottom-0 h-64 w-full opacity-15" />
@@ -744,42 +816,12 @@ export function PublicLiveViewer({
               )}
             </section>
           </div>
-        ) : auction?.status === 'completed' && !auction?.is_break ? (
+        ) : (
           <EmptyState
             icon={<Trophy className="h-6 w-6" />}
             title="Auction Completed"
             description="All queued lots have been resolved for this tournament."
           />
-        ) : (
-          <div className="relative h-full w-full overflow-hidden rounded-2xl border border-[#292936] bg-[#0A0A0F] shadow-[0_24px_70px_-20px_rgba(0,0,0,0.9)]">
-            <iframe
-              src="/media/sponsor-loop.html"
-              title="TKM LELAM Broadcast Sponsor Loop"
-              className="h-full w-full border-0 pointer-events-none"
-            />
-
-            {/* Subtle Broadcast Stage Overlay */}
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center justify-end bg-gradient-to-t from-[#0A0A0F]/90 via-[#0A0A0F]/40 to-transparent px-6 pb-6 pt-16 text-center">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#6C4DFF]/40 bg-[#12121A]/85 px-4 py-1.5 backdrop-blur-md">
-                <span
-                  className={cn(
-                    'h-2 w-2 rounded-full animate-pulse',
-                    auction?.is_break ? 'bg-[#F2B84B]' : 'bg-[#6C4DFF]'
-                  )}
-                />
-                <span className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#F5F5F7]">
-                  {auction?.is_break
-                    ? 'Break Time · Intermission'
-                    : 'Auction Broadcast Stage Ready'}
-                </span>
-              </div>
-              <p className="mt-2 max-w-2xl text-xs font-medium text-[#D1C4FF]/85 sm:text-sm">
-                {auction?.is_break
-                  ? 'The auctioneer has paused the stage for a short break. Live bidding resumes shortly.'
-                  : 'When the Auctioneer presents the next player, their trading card, live valuation, and countdown appear here automatically.'}
-              </p>
-            </div>
-          </div>
         )}
       </div>
 
