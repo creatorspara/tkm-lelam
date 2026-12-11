@@ -12,6 +12,7 @@ describe('Supabase Migrations & Security Invariants', () => {
   const m8 = fs.readFileSync(path.join(migrationsDir, '0008_public_player_registration.sql'), 'utf8');
   const m9 = fs.readFileSync(path.join(migrationsDir, '0009_passwordless_team_pass.sql'), 'utf8');
   const m10 = fs.readFileSync(path.join(migrationsDir, '0010_auction_timer_controls.sql'), 'utf8');
+  const m11 = fs.readFileSync(path.join(migrationsDir, '0011_auctioneer_floor_bid.sql'), 'utf8');
 
   const requiredTables = [
     'profiles',
@@ -75,5 +76,11 @@ describe('Supabase Migrations & Security Invariants', () => {
     expect(m10).toContain('CREATE OR REPLACE FUNCTION public.update_auction_timer');
     expect(m10).toContain('set_duration');
     expect(m10).toContain('extend_current');
+  });
+
+  it('defines admin stage floor bid RPC with admin guard', () => {
+    expect(m11).toContain('CREATE OR REPLACE FUNCTION public.place_auction_bid_by_admin');
+    expect(m11).toContain('is_tournament_admin');
+    expect(m11).toContain("'auctioneer'");
   });
 });

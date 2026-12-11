@@ -15,9 +15,12 @@ const ControlSchema = z.object({
     'complete',
     'set_timer',
     'extend_timer',
+    'floor_bid',
   ]),
   lotId: z.string().uuid().optional(),
   seconds: z.number().int().min(5).max(300).optional(),
+  teamId: z.string().uuid().optional(),
+  amount: z.number().int().positive().optional(),
 });
 
 export async function POST(
@@ -49,7 +52,25 @@ export async function POST(
     return NextResponse.json({ error: 'Auction record not found for tournament.' }, { status: 404 });
   }
 
-  const { action, lotId, seconds } = parsed.data;
+  const { action, lotId, seconds, teamId, amount } = parsed.data;
+
+  if (action === 'floor_bid') {
+    if (!teamId || !amount) {
+      return NextResponse.json(
+        { error: 'Target team and bid amount are required for floor bids.' },
+        { status: 400 }
+      );
+    }
+    const { data, error } = await supabase.rpc('place_auction_bid_by_admin', {
+      p_auction_id: auction.id,
+      p_team_id: teamId,
+      p_amount: amount,
+    });
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    return NextResponse.json({ outcome: 'floor_bid', bid: data });
+  }
 
   if (action === 'set_timer') {
     const { data, error } = await supabase.rpc('update_auction_timer', {
