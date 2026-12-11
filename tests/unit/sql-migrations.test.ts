@@ -11,6 +11,7 @@ describe('Supabase Migrations & Security Invariants', () => {
   const m7 = fs.readFileSync(path.join(migrationsDir, '0007_tournament_admin_creation_limit.sql'), 'utf8');
   const m8 = fs.readFileSync(path.join(migrationsDir, '0008_public_player_registration.sql'), 'utf8');
   const m9 = fs.readFileSync(path.join(migrationsDir, '0009_passwordless_team_pass.sql'), 'utf8');
+  const m10 = fs.readFileSync(path.join(migrationsDir, '0010_auction_timer_controls.sql'), 'utf8');
 
   const requiredTables = [
     'profiles',
@@ -68,5 +69,11 @@ describe('Supabase Migrations & Security Invariants', () => {
     expect(m9).toContain('CREATE OR REPLACE FUNCTION public.verify_team_pass');
     expect(m9).toContain('CREATE OR REPLACE FUNCTION public.place_auction_bid_with_pass');
     expect(m9).toContain('GRANT EXECUTE ON FUNCTION public.claim_team_with_pass(text, text, text) TO anon, authenticated');
+  });
+
+  it('defines live auction timer adjustment RPC (set_duration & extend_current)', () => {
+    expect(m10).toContain('CREATE OR REPLACE FUNCTION public.update_auction_timer');
+    expect(m10).toContain('set_duration');
+    expect(m10).toContain('extend_current');
   });
 });

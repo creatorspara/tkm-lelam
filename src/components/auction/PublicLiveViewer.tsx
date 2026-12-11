@@ -52,6 +52,7 @@ export function PublicLiveViewer({
   const [purchases, setPurchases] = React.useState(initialPurchases);
   const [announcement, setAnnouncement] = React.useState<AuctionBroadcastEvent | null>(null);
   const [isFullscreen, setIsFullscreen] = React.useState(false);
+  const [clockOffsetMs, setClockOffsetMs] = React.useState(0);
 
   React.useEffect(() => {
     const onFsChange = () => {
@@ -79,6 +80,9 @@ export function PublicLiveViewer({
     });
     if (!res.ok) return;
     const json = await res.json();
+    if (json.serverNow) {
+      setClockOffsetMs(Date.parse(json.serverNow) - Date.now());
+    }
     if (json.auction) setAuction(json.auction);
     if (json.teams) setTeams(json.teams);
     if (json.lots) setLots(json.lots);
@@ -86,14 +90,50 @@ export function PublicLiveViewer({
     if (json.purchases) setPurchases(json.purchases);
   }, [tournament.slug]);
 
+  const handleBroadcast = React.useCallback((ev: AuctionBroadcastEvent) => {
+    if (ev.type === 'SOLD' || ev.type === 'UNSOLD') {
+      setAnnouncement(ev);
+      setTimeout(() => setAnnouncement(null), 4000);
+      return;
+    }
+
+    if (ev.type === 'BID_PLACED' && ev.price && ev.teamId) {
+      setAuction((prev) =>
+        prev
+          ? {
+              ...prev,
+              current_highest_bid: ev.price!,
+              current_highest_team_id: ev.teamId!,
+              countdown_ends_at: ev.countdownEndsAt ?? prev.countdown_ends_at,
+            }
+          : prev
+      );
+    } else if (ev.type === 'TIMER_UPDATED') {
+      setAuction((prev) =>
+        prev
+          ? {
+              ...prev,
+              timer_seconds: ev.timerSeconds ?? prev.timer_seconds,
+              countdown_ends_at:
+                ev.countdownEndsAt !== undefined
+                  ? ev.countdownEndsAt
+                  : prev.countdown_ends_at,
+              paused_remaining_seconds:
+                ev.pausedRemainingSeconds !== undefined
+                  ? ev.pausedRemainingSeconds
+                  : prev.paused_remaining_seconds,
+            }
+          : prev
+      );
+    }
+  }, []);
+
   const { connected } = useAuctionRealtime({
     tournamentId: tournament.id,
     auctionId: auction?.id,
+    isLive: auction?.status === 'live',
     onSyncNeeded: syncState,
-    onBroadcast: (ev) => {
-      setAnnouncement(ev);
-      setTimeout(() => setAnnouncement(null), 4000);
-    },
+    onBroadcast: handleBroadcast,
   });
 
   const currentLot = lots.find((l) => l.id === auction?.current_auction_player_id) ?? null;
@@ -151,6 +191,7 @@ export function PublicLiveViewer({
               countdownEndsAt={auction?.countdown_ends_at ?? null}
               pausedRemainingSeconds={auction?.paused_remaining_seconds ?? null}
               status={auction?.status ?? 'not_started'}
+              clockOffsetMs={clockOffsetMs}
               className="text-2xl sm:text-3xl px-5 py-3"
             />
           </div>

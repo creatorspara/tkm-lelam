@@ -57,6 +57,7 @@ export function TeamOwnerWorkspace({
   const [bidding, setBidding] = React.useState(false);
   const [extraBump, setExtraBump] = React.useState(0);
   const [announcement, setAnnouncement] = React.useState<AuctionBroadcastEvent | null>(null);
+  const [clockOffsetMs, setClockOffsetMs] = React.useState(0);
 
   const syncState = React.useCallback(async () => {
     const res = await fetch(`/api/tournaments/${tournament.slug}/auction/state`, {
@@ -64,6 +65,9 @@ export function TeamOwnerWorkspace({
     });
     if (!res.ok) return;
     const json = await res.json();
+    if (json.serverNow) {
+      setClockOffsetMs(Date.parse(json.serverNow) - Date.now());
+    }
     if (json.auction) setAuction(json.auction);
     if (json.lots) setLots(json.lots);
     if (json.bids) setBids(json.bids);
@@ -80,14 +84,50 @@ export function TeamOwnerWorkspace({
     }
   }, [tournament.slug, initialTeam.id]);
 
-  const { connected } = useAuctionRealtime({
-    tournamentId: tournament.id,
-    auctionId: auction?.id,
-    onSyncNeeded: syncState,
-    onBroadcast: (ev) => {
+  const handleBroadcast = React.useCallback((ev: AuctionBroadcastEvent) => {
+    if (ev.type === 'SOLD' || ev.type === 'UNSOLD') {
       setAnnouncement(ev);
       setTimeout(() => setAnnouncement(null), 3500);
-    },
+      return;
+    }
+
+    if (ev.type === 'BID_PLACED' && ev.price && ev.teamId) {
+      setAuction((prev) =>
+        prev
+          ? {
+              ...prev,
+              current_highest_bid: ev.price!,
+              current_highest_team_id: ev.teamId!,
+              countdown_ends_at: ev.countdownEndsAt ?? prev.countdown_ends_at,
+            }
+          : prev
+      );
+    } else if (ev.type === 'TIMER_UPDATED') {
+      setAuction((prev) =>
+        prev
+          ? {
+              ...prev,
+              timer_seconds: ev.timerSeconds ?? prev.timer_seconds,
+              countdown_ends_at:
+                ev.countdownEndsAt !== undefined
+                  ? ev.countdownEndsAt
+                  : prev.countdown_ends_at,
+              paused_remaining_seconds:
+                ev.pausedRemainingSeconds !== undefined
+                  ? ev.pausedRemainingSeconds
+                  : prev.paused_remaining_seconds,
+            }
+          : prev
+      );
+    }
+  }, []);
+
+  const { connected, sendAnnouncement } = useAuctionRealtime({
+    tournamentId: tournament.id,
+    auctionId: auction?.id,
+    isLive: auction?.status === 'live',
+    onSyncNeeded: syncState,
+    onBroadcast: handleBroadcast,
   });
 
   const currentLot = lots.find((l) => l.id === auction?.current_auction_player_id) ?? null;
@@ -147,6 +187,26 @@ export function TeamOwnerWorkspace({
         return;
       }
       setExtraBump(0);
+      if (json.bid) {
+        setAuction((prev) =>
+          prev
+            ? {
+                ...prev,
+                current_highest_bid: json.bid.amount ?? targetBidAmount,
+                current_highest_team_id: team.id,
+                countdown_ends_at: json.bid.countdown_ends_at ?? prev.countdown_ends_at,
+              }
+            : prev
+        );
+        void sendAnnouncement({
+          type: 'BID_PLACED',
+          price: json.bid.amount ?? targetBidAmount,
+          teamId: team.id,
+          teamName: team.name,
+          countdownEndsAt: json.bid.countdown_ends_at ?? auction?.countdown_ends_at,
+          timestamp: Date.now(),
+        });
+      }
       pushToast({
         tone: 'success',
         title: `Bid placed: ${formatCurrencyINR(targetBidAmount)}`,
@@ -351,6 +411,7 @@ export function TeamOwnerWorkspace({
                         countdownEndsAt={auction?.countdown_ends_at ?? null}
                         pausedRemainingSeconds={auction?.paused_remaining_seconds ?? null}
                         status={auction?.status ?? 'not_started'}
+                        clockOffsetMs={clockOffsetMs}
                       />
                     </div>
 

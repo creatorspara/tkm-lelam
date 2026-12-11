@@ -8,16 +8,21 @@ export function AuctionCountdown({
   countdownEndsAt,
   pausedRemainingSeconds,
   status,
+  clockOffsetMs = 0,
   className,
 }: {
   countdownEndsAt: string | null;
   pausedRemainingSeconds: number | null;
   status: string;
+  clockOffsetMs?: number;
   className?: string;
 }) {
   const [liveRemaining, setLiveRemaining] = React.useState<number>(() => {
     if (status === 'live' && countdownEndsAt) {
-      return Math.max(0, Math.ceil((new Date(countdownEndsAt).getTime() - Date.now()) / 1000));
+      return Math.max(
+        0,
+        Math.ceil((new Date(countdownEndsAt).getTime() - (Date.now() + clockOffsetMs)) / 1000)
+      );
     }
     return 0;
   });
@@ -26,7 +31,10 @@ export function AuctionCountdown({
     if (status !== 'live' || !countdownEndsAt) return;
 
     const tick = () => {
-      const diff = Math.max(0, Math.ceil((new Date(countdownEndsAt).getTime() - Date.now()) / 1000));
+      const diff = Math.max(
+        0,
+        Math.ceil((new Date(countdownEndsAt).getTime() - (Date.now() + clockOffsetMs)) / 1000)
+      );
       setLiveRemaining(diff);
     };
     const initialTimer = window.setTimeout(tick, 0);
@@ -35,7 +43,7 @@ export function AuctionCountdown({
       window.clearTimeout(initialTimer);
       window.clearInterval(interval);
     };
-  }, [countdownEndsAt, status]);
+  }, [countdownEndsAt, status, clockOffsetMs]);
 
   const secondsLeft =
     status === 'paused'

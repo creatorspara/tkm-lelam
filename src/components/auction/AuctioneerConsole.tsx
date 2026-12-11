@@ -11,6 +11,8 @@ import {
   RotateCcw,
   Radio,
   Gavel,
+  Timer,
+  Plus,
 } from 'lucide-react';
 import type {
   AuctionRow,
@@ -57,6 +59,10 @@ export function AuctioneerConsole({
   } | null>(null);
   const [busyAction, setBusyAction] = React.useState<string | null>(null);
   const [announcement, setAnnouncement] = React.useState<AuctionBroadcastEvent | null>(null);
+  const [clockOffsetMs, setClockOffsetMs] = React.useState(0);
+  const [customSeconds, setCustomSeconds] = React.useState(
+    String(initialAuction?.timer_seconds ?? tournament.countdown_seconds ?? 30)
+  );
 
   const auction = liveSnapshot?.auction ?? initialAuction;
   const teams = liveSnapshot?.teams ?? initialTeams;
@@ -69,6 +75,9 @@ export function AuctioneerConsole({
     });
     if (!res.ok) return;
     const json = await res.json();
+    if (json.serverNow) {
+      setClockOffsetMs(Date.parse(json.serverNow) - Date.now());
+    }
     setLiveSnapshot({
       auction: json.auction ?? initialAuction,
       teams: json.teams ?? initialTeams,
@@ -77,14 +86,60 @@ export function AuctioneerConsole({
     });
   }, [tournament.slug, initialAuction, initialTeams, initialLots, initialBids]);
 
+  const handleBroadcast = React.useCallback((ev: AuctionBroadcastEvent) => {
+    if (ev.type === 'SOLD' || ev.type === 'UNSOLD') {
+      setAnnouncement(ev);
+      setTimeout(() => setAnnouncement(null), 3500);
+      return;
+    }
+
+    if (ev.type === 'BID_PLACED' && ev.price && ev.teamId) {
+      setLiveSnapshot((prev) => {
+        const baseAuction = prev?.auction ?? initialAuction;
+        if (!baseAuction) return prev;
+        return {
+          auction: {
+            ...baseAuction,
+            current_highest_bid: ev.price!,
+            current_highest_team_id: ev.teamId!,
+            countdown_ends_at: ev.countdownEndsAt ?? baseAuction.countdown_ends_at,
+          },
+          teams: prev?.teams ?? initialTeams,
+          lots: prev?.lots ?? initialLots,
+          bids: prev?.bids ?? initialBids,
+        };
+      });
+    } else if (ev.type === 'TIMER_UPDATED') {
+      setLiveSnapshot((prev) => {
+        const baseAuction = prev?.auction ?? initialAuction;
+        if (!baseAuction) return prev;
+        return {
+          auction: {
+            ...baseAuction,
+            timer_seconds: ev.timerSeconds ?? baseAuction.timer_seconds,
+            countdown_ends_at:
+              ev.countdownEndsAt !== undefined
+                ? ev.countdownEndsAt
+                : baseAuction.countdown_ends_at,
+            paused_remaining_seconds:
+              ev.pausedRemainingSeconds !== undefined
+                ? ev.pausedRemainingSeconds
+                : baseAuction.paused_remaining_seconds,
+          },
+          teams: prev?.teams ?? initialTeams,
+          lots: prev?.lots ?? initialLots,
+          bids: prev?.bids ?? initialBids,
+        };
+      });
+    }
+  }, [initialAuction, initialTeams, initialLots, initialBids]);
+
   const { connected, sendAnnouncement } = useAuctionRealtime({
     tournamentId: tournament.id,
     auctionId: auction?.id,
+    isLive: auction?.status === 'live',
     onSyncNeeded: syncState,
-    onBroadcast: (ev) => {
-      setAnnouncement(ev);
-      setTimeout(() => setAnnouncement(null), 3500);
-    },
+    onBroadcast: handleBroadcast,
   });
 
   const currentLot = lots.find((l) => l.id === auction?.current_auction_player_id) ?? null;
@@ -96,15 +151,29 @@ export function AuctioneerConsole({
     : [];
 
   const runControl = async (
-    action: 'start' | 'pause' | 'resume' | 'next_player' | 'mark_sold' | 'mark_unsold' | 'undo_last' | 'complete',
-    lotId?: string
+    action:
+      | 'start'
+      | 'pause'
+      | 'resume'
+      | 'next_player'
+      | 'mark_sold'
+      | 'mark_unsold'
+      | 'undo_last'
+      | 'complete'
+      | 'set_timer'
+      | 'extend_timer',
+    opts?: { lotId?: string; seconds?: number }
   ) => {
     setBusyAction(action);
     try {
       const res = await fetch(`/api/tournaments/${tournament.slug}/auction/control`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, lotId }),
+        body: JSON.stringify({
+          action,
+          lotId: opts?.lotId,
+          seconds: opts?.seconds,
+        }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -132,6 +201,26 @@ export function AuctioneerConsole({
         setAnnouncement(ev);
         setTimeout(() => setAnnouncement(null), 3000);
         void sendAnnouncement(ev);
+      } else if (
+        (action === 'set_timer' || action === 'extend_timer') &&
+        json.result
+      ) {
+        if (json.result.timer_seconds) {
+          setCustomSeconds(String(json.result.timer_seconds));
+        }
+        void sendAnnouncement({
+          type: 'TIMER_UPDATED',
+          timerSeconds: json.result.timer_seconds,
+          countdownEndsAt: json.result.countdown_ends_at,
+          pausedRemainingSeconds: json.result.paused_remaining_seconds,
+          status: json.result.status,
+          timestamp: Date.now(),
+        });
+      } else {
+        void sendAnnouncement({
+          type: 'SYNC_STATE',
+          timestamp: Date.now(),
+        });
       }
 
       pushToast({ tone: 'success', title: `Auction: ${action.replace('_', ' ')}` });
@@ -213,6 +302,86 @@ export function AuctioneerConsole({
             </Button>
           </div>
         </CardHeader>
+
+        {/* Live Bid Timer Controls */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#292936]/80 px-5 py-3 bg-[#0A0A0F]/60">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#D1C4FF]">
+              <Timer className="h-3.5 w-3.5 text-[#6C4DFF]" />
+              Bid Timer ({auction?.timer_seconds ?? 30}s / lot)
+            </span>
+            {(auction?.status === 'live' || auction?.status === 'paused') && (
+              <>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  isLoading={busyAction === 'extend_timer'}
+                  leftIcon={<Plus className="h-3 w-3" />}
+                  onClick={() => runControl('extend_timer', { seconds: 15 })}
+                >
+                  +15s
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  isLoading={busyAction === 'extend_timer'}
+                  leftIcon={<Plus className="h-3 w-3" />}
+                  onClick={() => runControl('extend_timer', { seconds: 30 })}
+                >
+                  +30s
+                </Button>
+              </>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[15, 30, 45, 60, 90].map((secs) => (
+              <button
+                key={secs}
+                type="button"
+                disabled={busyAction !== null}
+                onClick={() => runControl('set_timer', { seconds: secs })}
+                className={
+                  auction?.timer_seconds === secs
+                    ? 'rounded-lg border border-[#6C4DFF] bg-[#6C4DFF]/20 px-2.5 py-1 text-[11px] font-bold text-[#D1C4FF] cursor-pointer'
+                    : 'rounded-lg border border-[#292936] bg-[#12121A] px-2.5 py-1 text-[11px] font-medium text-[#9292A3] hover:text-[#F5F5F7] cursor-pointer'
+                }
+              >
+                {secs}s
+              </button>
+            ))}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const val = Number(customSeconds);
+                if (Number.isFinite(val) && val >= 10 && val <= 300) {
+                  void runControl('set_timer', { seconds: Math.round(val) });
+                }
+              }}
+              className="flex items-center gap-1.5 ml-1"
+            >
+              <input
+                type="number"
+                min={10}
+                max={300}
+                value={customSeconds}
+                onChange={(e) => setCustomSeconds(e.target.value)}
+                aria-label="Custom bid timer seconds"
+                className="w-16 rounded-lg border border-[#292936] bg-[#12121A] px-2 py-1 text-xs font-bold tabular-nums text-[#F5F5F7]"
+              />
+              <Button
+                type="submit"
+                size="sm"
+                variant="outline"
+                isLoading={busyAction === 'set_timer'}
+              >
+                Set
+              </Button>
+            </form>
+          </div>
+        </div>
       </Card>
 
       {/* SOLD / UNSOLD Announcement Overlay */}
@@ -289,6 +458,7 @@ export function AuctioneerConsole({
                     countdownEndsAt={auction?.countdown_ends_at ?? null}
                     pausedRemainingSeconds={auction?.paused_remaining_seconds ?? null}
                     status={auction?.status ?? 'not_started'}
+                    clockOffsetMs={clockOffsetMs}
                   />
                 </div>
 

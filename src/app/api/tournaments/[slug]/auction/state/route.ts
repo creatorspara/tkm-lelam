@@ -107,6 +107,7 @@ export async function GET(
   }));
 
   return NextResponse.json({
+    serverNow: new Date().toISOString(),
     tournament,
     auction,
     teams: sanitizedTeams,

@@ -13,8 +13,11 @@ const ControlSchema = z.object({
     'mark_unsold',
     'undo_last',
     'complete',
+    'set_timer',
+    'extend_timer',
   ]),
   lotId: z.string().uuid().optional(),
+  seconds: z.number().int().min(5).max(300).optional(),
 });
 
 export async function POST(
@@ -46,7 +49,31 @@ export async function POST(
     return NextResponse.json({ error: 'Auction record not found for tournament.' }, { status: 404 });
   }
 
-  const { action, lotId } = parsed.data;
+  const { action, lotId, seconds } = parsed.data;
+
+  if (action === 'set_timer') {
+    const { data, error } = await supabase.rpc('update_auction_timer', {
+      p_auction_id: auction.id,
+      p_mode: 'set_duration',
+      p_seconds: seconds ?? 30,
+    });
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    return NextResponse.json({ outcome: 'timer_updated', result: data });
+  }
+
+  if (action === 'extend_timer') {
+    const { data, error } = await supabase.rpc('update_auction_timer', {
+      p_auction_id: auction.id,
+      p_mode: 'extend_current',
+      p_seconds: seconds ?? 15,
+    });
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    return NextResponse.json({ outcome: 'timer_extended', result: data });
+  }
 
   if (action === 'mark_sold') {
     const { data, error } = await supabase.rpc('mark_player_sold', {
