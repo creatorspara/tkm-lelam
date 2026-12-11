@@ -2,11 +2,24 @@
 
 import * as React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Radio, Trophy, Gavel, Maximize2, Minimize2, Calendar } from 'lucide-react';
+import {
+  Radio,
+  Trophy,
+  Gavel,
+  Maximize2,
+  Minimize2,
+  Calendar,
+  Volume2,
+  VolumeX,
+  SlidersHorizontal,
+  Megaphone,
+} from 'lucide-react';
 import type { AuctionRow, BidRow, PurchaseRow } from '@/types/database';
 import type { LotWithPlayer } from '@/components/auction/AuctioneerConsole';
 import { useAuctionRealtime, type AuctionBroadcastEvent } from '@/hooks/useAuctionRealtime';
 import { AuctionCountdown } from '@/components/auction/AuctionCountdown';
+import { AuctionLivePopup, type LivePopupNotice } from '@/components/auction/AuctionLivePopup';
+import { playAuctionTone } from '@/lib/utils/auction-sound';
 import { PlayerCard } from '@/components/cards/PlayerCard';
 import { PitchGeometryBackdrop } from '@/components/brand/Patterns';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
@@ -51,8 +64,29 @@ export function PublicLiveViewer({
   const [bids, setBids] = React.useState(initialBids);
   const [purchases, setPurchases] = React.useState(initialPurchases);
   const [announcement, setAnnouncement] = React.useState<AuctionBroadcastEvent | null>(null);
+  const [popupNotice, setPopupNotice] = React.useState<LivePopupNotice | null>(null);
   const [isFullscreen, setIsFullscreen] = React.useState(false);
   const [clockOffsetMs, setClockOffsetMs] = React.useState(0);
+  const [stageFocusMode, setStageFocusMode] = React.useState(false);
+  const [showBidStream, setShowBidStream] = React.useState(true);
+  const [showRecentResults, setShowRecentResults] = React.useState(true);
+  const [soundEnabled, setSoundEnabled] = React.useState(true);
+  const [showOptionsBar, setShowOptionsBar] = React.useState(false);
+  const [stageTicker, setStageTicker] = React.useState('');
+
+  const popupTimerRef = React.useRef<number | null>(null);
+  const lastBidSignatureRef = React.useRef<string>(
+    `${initialAuction?.current_highest_bid ?? 0}:${initialAuction?.current_highest_team_id ?? ''}`
+  );
+  const lastCountdownRef = React.useRef<string | null>(initialAuction?.countdown_ends_at ?? null);
+
+  const showPopup = React.useCallback((notice: LivePopupNotice, durationMs = 3800) => {
+    setPopupNotice(notice);
+    if (popupTimerRef.current) window.clearTimeout(popupTimerRef.current);
+    popupTimerRef.current = window.setTimeout(() => {
+      setPopupNotice(null);
+    }, durationMs);
+  }, []);
 
   React.useEffect(() => {
     const onFsChange = () => {
@@ -83,50 +117,118 @@ export function PublicLiveViewer({
     if (json.serverNow) {
       setClockOffsetMs(Date.parse(json.serverNow) - Date.now());
     }
-    if (json.auction) setAuction(json.auction);
+    const nextTeams: PublicTeamSummary[] = json.teams ?? teams;
+    if (json.auction) {
+      const nextA = json.auction as AuctionRow;
+      const sig = `${nextA.current_highest_bid}:${nextA.current_highest_team_id ?? ''}`;
+      if (nextA.current_highest_bid > 0 && nextA.current_highest_team_id && sig !== lastBidSignatureRef.current) {
+        const prevEnds = lastCountdownRef.current ? Date.parse(lastCountdownRef.current) : 0;
+        const nextEnds = nextA.countdown_ends_at ? Date.parse(nextA.countdown_ends_at) : 0;
+        const extended = prevEnds > 0 && nextEnds > prevEnds + 1500;
+        lastBidSignatureRef.current = sig;
+        const tm = nextTeams.find((t) => t.id === nextA.current_highest_team_id);
+        if (tm) {
+          if (soundEnabled) playAuctionTone('bid');
+          showPopup({
+            id: `bid-${sig}-${Date.now()}`,
+            kind: 'highest_bid',
+            teamName: tm.name,
+            teamShortCode: tm.short_code,
+            teamColor: tm.primary_color,
+            amount: nextA.current_highest_bid,
+            extendedLabel: extended ? 'Timer Extended' : undefined,
+          });
+        }
+      }
+      lastCountdownRef.current = nextA.countdown_ends_at;
+      setAuction(nextA);
+    }
     if (json.teams) setTeams(json.teams);
     if (json.lots) setLots(json.lots);
     if (json.bids) setBids(json.bids);
     if (json.purchases) setPurchases(json.purchases);
-  }, [tournament.slug]);
+  }, [tournament.slug, teams, soundEnabled, showPopup]);
 
-  const handleBroadcast = React.useCallback((ev: AuctionBroadcastEvent) => {
-    if (ev.type === 'SOLD' || ev.type === 'UNSOLD') {
-      setAnnouncement(ev);
-      setTimeout(() => setAnnouncement(null), 4000);
-      return;
-    }
+  const handleBroadcast = React.useCallback(
+    (ev: AuctionBroadcastEvent) => {
+      if (ev.type === 'SOLD' || ev.type === 'UNSOLD') {
+        if (soundEnabled) playAuctionTone(ev.type === 'SOLD' ? 'sold' : 'unsold');
+        setAnnouncement(ev);
+        setTimeout(() => setAnnouncement(null), 4000);
+        return;
+      }
 
-    if (ev.type === 'BID_PLACED' && ev.price && ev.teamId) {
-      setAuction((prev) =>
-        prev
-          ? {
-              ...prev,
-              current_highest_bid: ev.price!,
-              current_highest_team_id: ev.teamId!,
-              countdown_ends_at: ev.countdownEndsAt ?? prev.countdown_ends_at,
-            }
-          : prev
-      );
-    } else if (ev.type === 'TIMER_UPDATED') {
-      setAuction((prev) =>
-        prev
-          ? {
-              ...prev,
-              timer_seconds: ev.timerSeconds ?? prev.timer_seconds,
-              countdown_ends_at:
-                ev.countdownEndsAt !== undefined
-                  ? ev.countdownEndsAt
-                  : prev.countdown_ends_at,
-              paused_remaining_seconds:
-                ev.pausedRemainingSeconds !== undefined
-                  ? ev.pausedRemainingSeconds
-                  : prev.paused_remaining_seconds,
-            }
-          : prev
-      );
-    }
-  }, []);
+      if (ev.type === 'STAGE_MESSAGE' && ev.message) {
+        setStageTicker(ev.message);
+        showPopup(
+          {
+            id: `msg-${ev.timestamp}`,
+            kind: 'stage_message',
+            message: ev.message,
+          },
+          5500
+        );
+        return;
+      }
+
+      if (ev.type === 'BID_PLACED' && ev.price && ev.teamId) {
+        const sig = `${ev.price}:${ev.teamId}`;
+        const prevEnds = lastCountdownRef.current ? Date.parse(lastCountdownRef.current) : 0;
+        const nextEnds = ev.countdownEndsAt ? Date.parse(ev.countdownEndsAt) : 0;
+        const extended = Boolean(ev.bidExtended) || (prevEnds > 0 && nextEnds > prevEnds + 1500);
+        lastBidSignatureRef.current = sig;
+        if (ev.countdownEndsAt) lastCountdownRef.current = ev.countdownEndsAt;
+
+        const tm = teams.find((t) => t.id === ev.teamId);
+        if (soundEnabled) playAuctionTone('bid');
+        showPopup({
+          id: `bid-${sig}-${ev.timestamp}`,
+          kind: 'highest_bid',
+          teamName: ev.teamName ?? tm?.name ?? 'Team',
+          teamShortCode: ev.teamShortCode ?? tm?.short_code,
+          teamColor: ev.teamColor ?? tm?.primary_color,
+          amount: ev.price,
+          extendedLabel: extended ? 'Timer Extended' : undefined,
+        });
+
+        setAuction((prev) =>
+          prev
+            ? {
+                ...prev,
+                current_highest_bid: ev.price!,
+                current_highest_team_id: ev.teamId!,
+                countdown_ends_at: ev.countdownEndsAt ?? prev.countdown_ends_at,
+              }
+            : prev
+        );
+      } else if (ev.type === 'TIMER_UPDATED') {
+        if (soundEnabled) playAuctionTone('timer');
+        if (ev.countdownEndsAt) lastCountdownRef.current = ev.countdownEndsAt;
+        showPopup({
+          id: `timer-${ev.timestamp}`,
+          kind: 'timer_extended',
+          message: ev.message ?? `Bid timer set to ${ev.timerSeconds ?? 30}s`,
+        });
+        setAuction((prev) =>
+          prev
+            ? {
+                ...prev,
+                timer_seconds: ev.timerSeconds ?? prev.timer_seconds,
+                countdown_ends_at:
+                  ev.countdownEndsAt !== undefined
+                    ? ev.countdownEndsAt
+                    : prev.countdown_ends_at,
+                paused_remaining_seconds:
+                  ev.pausedRemainingSeconds !== undefined
+                    ? ev.pausedRemainingSeconds
+                    : prev.paused_remaining_seconds,
+              }
+            : prev
+        );
+      }
+    },
+    [teams, soundEnabled, showPopup]
+  );
 
   const { connected } = useAuctionRealtime({
     tournamentId: tournament.id,
@@ -143,6 +245,25 @@ export function PublicLiveViewer({
 
   return (
     <div className="space-y-8">
+      <AuctionLivePopup notice={popupNotice} />
+
+      {/* Custom Pre-Auction / Stage Ticker Banner */}
+      {stageTicker && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-[#6C4DFF]/50 bg-[#6C4DFF]/15 px-5 py-3 text-sm font-semibold text-[#F5F5F7]">
+          <div className="flex items-center gap-2.5">
+            <Megaphone className="h-4 w-4 text-[#A78BFA] shrink-0" />
+            <span>{stageTicker}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setStageTicker('')}
+            className="text-xs text-[#9292A3] hover:text-[#F5F5F7] cursor-pointer"
+          >
+            Clear
+          </button>
+        </div>
+      )}
+
       {/* Projector-Ready Live Broadcast Banner */}
       <section className="relative overflow-hidden rounded-2xl border border-[#292936] bg-[#12121A] p-6 sm:p-8">
         <PitchGeometryBackdrop className="absolute inset-0 h-full w-full opacity-40" />
@@ -171,7 +292,23 @@ export function PublicLiveViewer({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setShowOptionsBar((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#292936] bg-[#0A0A0F] px-3 py-2 text-xs font-semibold text-[#D1C4FF] hover:border-[#6C4DFF] cursor-pointer"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              Screen Options
+            </button>
+            <button
+              type="button"
+              onClick={() => setSoundEnabled((s) => !s)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#292936] bg-[#0A0A0F] px-3 py-2 text-xs font-semibold text-[#D1C4FF] hover:border-[#6C4DFF] cursor-pointer"
+              aria-label="Toggle live audio chimes"
+            >
+              {soundEnabled ? <Volume2 className="h-3.5 w-3.5 text-[#27C98A]" /> : <VolumeX className="h-3.5 w-3.5 text-[#9292A3]" />}
+            </button>
             <button
               type="button"
               onClick={toggleProjectorMode}
@@ -196,6 +333,57 @@ export function PublicLiveViewer({
             />
           </div>
         </div>
+
+        {/* Live Screen Customization Bar */}
+        {showOptionsBar && (
+          <div className="relative z-10 mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#292936]/80 pt-4 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setStageFocusMode((v) => !v)}
+                className={
+                  stageFocusMode
+                    ? 'rounded-lg border border-[#6C4DFF] bg-[#6C4DFF]/20 px-3 py-1.5 font-semibold text-[#D1C4FF] cursor-pointer'
+                    : 'rounded-lg border border-[#292936] bg-[#0A0A0F] px-3 py-1.5 text-[#9292A3] cursor-pointer'
+                }
+              >
+                {stageFocusMode ? 'Stage Focus: ON' : 'Stage Focus Mode'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowBidStream((v) => !v)}
+                className={
+                  showBidStream
+                    ? 'rounded-lg border border-[#27C98A]/50 bg-[#27C98A]/10 px-3 py-1.5 font-semibold text-[#27C98A] cursor-pointer'
+                    : 'rounded-lg border border-[#292936] bg-[#0A0A0F] px-3 py-1.5 text-[#9292A3] cursor-pointer'
+                }
+              >
+                Bid Stream {showBidStream ? 'ON' : 'OFF'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowRecentResults((v) => !v)}
+                className={
+                  showRecentResults
+                    ? 'rounded-lg border border-[#27C98A]/50 bg-[#27C98A]/10 px-3 py-1.5 font-semibold text-[#27C98A] cursor-pointer'
+                    : 'rounded-lg border border-[#292936] bg-[#0A0A0F] px-3 py-1.5 text-[#9292A3] cursor-pointer'
+                }
+              >
+                Squads & Results {showRecentResults ? 'ON' : 'OFF'}
+              </button>
+            </div>
+
+            <div className="flex flex-1 max-w-md items-center gap-2">
+              <input
+                type="text"
+                value={stageTicker}
+                onChange={(e) => setStageTicker(e.target.value)}
+                placeholder="Type an on-screen banner (e.g. Auction starts at 5 PM)"
+                className="w-full rounded-lg border border-[#292936] bg-[#0A0A0F] px-3 py-1.5 text-xs text-[#F5F5F7] placeholder:text-[#6B6B7D]"
+              />
+            </div>
+          </div>
+        )}
       </section>
 
       {/* SOLD / UNSOLD Announcement Banner */}
@@ -287,33 +475,35 @@ export function PublicLiveViewer({
                   )}
                 </div>
 
-                <div className="space-y-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#D1C4FF]">
-                    Live Bid Stream
-                  </h3>
-                  <div className="divide-y divide-[#292936]/70 rounded-xl border border-[#292936] bg-[#0A0A0F]/70">
-                    {bids
-                      .filter((b) => b.auction_player_id === currentLot.id)
-                      .slice(0, 6)
-                      .map((b, i) => {
-                        const t = teams.find((x) => x.id === b.team_id);
-                        return (
-                          <div key={b.id} className="flex items-center justify-between px-4 py-2.5 text-sm">
-                            <span className="font-medium text-[#F5F5F7]">
-                              {i === 0 ? '★ ' : ''}
-                              {t?.name ?? 'Team'}
-                            </span>
-                            <span className="font-bold tabular-nums text-[#27C98A]">
-                              {formatCurrencyINR(b.amount)}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    {bids.filter((b) => b.auction_player_id === currentLot.id).length === 0 && (
-                      <p className="px-4 py-3 text-xs text-[#9292A3]">Awaiting first bid...</p>
-                    )}
+                {showBidStream && !stageFocusMode && (
+                  <div className="space-y-2">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-[#D1C4FF]">
+                      Live Bid Stream
+                    </h3>
+                    <div className="divide-y divide-[#292936]/70 rounded-xl border border-[#292936] bg-[#0A0A0F]/70">
+                      {bids
+                        .filter((b) => b.auction_player_id === currentLot.id)
+                        .slice(0, 6)
+                        .map((b, i) => {
+                          const t = teams.find((x) => x.id === b.team_id);
+                          return (
+                            <div key={b.id} className="flex items-center justify-between px-4 py-2.5 text-sm">
+                              <span className="font-medium text-[#F5F5F7]">
+                                {i === 0 ? '★ ' : ''}
+                                {t?.name ?? 'Team'}
+                              </span>
+                              <span className="font-bold tabular-nums text-[#27C98A]">
+                                {formatCurrencyINR(b.amount)}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      {bids.filter((b) => b.auction_player_id === currentLot.id).length === 0 && (
+                        <p className="px-4 py-3 text-xs text-[#9292A3]">Awaiting first bid...</p>
+                      )}
+                    </div>
                   </div>
-                </div>
+                )}
               </CardContent>
             </Card>
           </div>
@@ -327,7 +517,8 @@ export function PublicLiveViewer({
       )}
 
       {/* Published Results & Teams */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      {showRecentResults && !stageFocusMode && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Recent Confirmed Signings</CardTitle>
@@ -382,7 +573,8 @@ export function PublicLiveViewer({
             })}
           </CardContent>
         </Card>
-      </div>
+        </div>
+      )}
     </div>
   );
 }

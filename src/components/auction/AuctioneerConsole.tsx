@@ -30,6 +30,7 @@ import type {
 } from '@/types/database';
 import { useAuctionRealtime, type AuctionBroadcastEvent } from '@/hooks/useAuctionRealtime';
 import { AuctionCountdown } from './AuctionCountdown';
+import { AuctionLivePopup, type LivePopupNotice } from './AuctionLivePopup';
 import { PlayerCard } from '@/components/cards/PlayerCard';
 import { computeNextMinimumBid } from '@/lib/domain/auction-rules';
 import { playAuctionTone } from '@/lib/utils/auction-sound';
@@ -67,13 +68,24 @@ export function AuctioneerConsole({
   } | null>(null);
   const [busyAction, setBusyAction] = React.useState<string | null>(null);
   const [announcement, setAnnouncement] = React.useState<AuctionBroadcastEvent | null>(null);
+  const [popupNotice, setPopupNotice] = React.useState<LivePopupNotice | null>(null);
   const [clockOffsetMs, setClockOffsetMs] = React.useState(0);
   const [soundEnabled, setSoundEnabled] = React.useState(true);
+  const [stageMessageInput, setStageMessageInput] = React.useState('');
   const [customSeconds, setCustomSeconds] = React.useState(
     String(initialAuction?.timer_seconds ?? tournament.countdown_seconds ?? 30)
   );
   const [floorTeamId, setFloorTeamId] = React.useState(initialTeams[0]?.id ?? '');
   const [floorBump, setFloorBump] = React.useState(0);
+
+  const popupTimerRef = React.useRef<number | null>(null);
+  const showPopup = React.useCallback((notice: LivePopupNotice, durationMs = 3600) => {
+    setPopupNotice(notice);
+    if (popupTimerRef.current) window.clearTimeout(popupTimerRef.current);
+    popupTimerRef.current = window.setTimeout(() => {
+      setPopupNotice(null);
+    }, durationMs);
+  }, []);
 
   const auction = liveSnapshot?.auction ?? initialAuction;
   const teams = liveSnapshot?.teams ?? initialTeams;
@@ -110,6 +122,16 @@ export function AuctioneerConsole({
 
       if (ev.type === 'BID_PLACED' && ev.price && ev.teamId) {
         if (soundEnabled) playAuctionTone('bid');
+        const tm = (liveSnapshot?.teams ?? initialTeams).find((t) => t.id === ev.teamId);
+        showPopup({
+          id: `bid-${ev.price}-${ev.timestamp}`,
+          kind: 'highest_bid',
+          teamName: ev.teamName ?? tm?.name ?? 'Team',
+          teamShortCode: ev.teamShortCode ?? tm?.short_code,
+          teamColor: ev.teamColor ?? tm?.primary_color,
+          amount: ev.price,
+          extendedLabel: ev.bidExtended ? 'Timer Extended' : undefined,
+        });
         setLiveSnapshot((prev) => {
           const baseAuction = prev?.auction ?? initialAuction;
           if (!baseAuction) return prev;
@@ -247,6 +269,8 @@ export function AuctioneerConsole({
             price: json.bid.amount,
             teamId: json.bid.team_id,
             teamName: teamObj?.name,
+            teamShortCode: teamObj?.short_code,
+            teamColor: teamObj?.primary_color,
             countdownEndsAt: json.bid.countdown_ends_at,
             timestamp: Date.now(),
           });
@@ -329,6 +353,8 @@ export function AuctioneerConsole({
 
   return (
     <div className="space-y-6">
+      <AuctionLivePopup notice={popupNotice} />
+
       {/* Control Header */}
       <Card>
         <CardHeader className="flex-col sm:flex-row sm:items-center">
@@ -510,6 +536,38 @@ export function AuctioneerConsole({
             </form>
           </div>
         </div>
+
+        {/* Stage Projector Message Broadcast Bar */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!stageMessageInput.trim()) return;
+            const msg = stageMessageInput.trim();
+            void sendAnnouncement({
+              type: 'STAGE_MESSAGE',
+              message: msg,
+              timestamp: Date.now(),
+            });
+            showPopup({
+              id: `stage-${Date.now()}`,
+              kind: 'stage_message',
+              message: `Sent to Projector: ${msg}`,
+            });
+            setStageMessageInput('');
+          }}
+          className="flex flex-wrap items-center gap-2 border-t border-[#292936]/70 px-5 py-2.5 bg-[#0A0A0F]/40"
+        >
+          <input
+            type="text"
+            value={stageMessageInput}
+            onChange={(e) => setStageMessageInput(e.target.value)}
+            placeholder="Send announcement to Live Screen (e.g. Auction starts in 5 mins!)"
+            className="flex-1 min-w-[220px] rounded-lg border border-[#292936] bg-[#12121A] px-3 py-1.5 text-xs text-[#F5F5F7] placeholder:text-[#6B6B7D]"
+          />
+          <Button type="submit" size="sm" variant="secondary">
+            Announce on Live Screen
+          </Button>
+        </form>
       </Card>
 
       {/* SOLD / UNSOLD Announcement Overlay */}

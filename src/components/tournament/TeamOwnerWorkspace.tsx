@@ -15,6 +15,7 @@ import type {
 import type { LotWithPlayer } from '@/components/auction/AuctioneerConsole';
 import { useAuctionRealtime, type AuctionBroadcastEvent } from '@/hooks/useAuctionRealtime';
 import { AuctionCountdown } from '@/components/auction/AuctionCountdown';
+import { AuctionLivePopup, type LivePopupNotice } from '@/components/auction/AuctionLivePopup';
 import { PlayerCard } from '@/components/cards/PlayerCard';
 import { computeNextMinimumBid, validateBidAttempt } from '@/lib/domain/auction-rules';
 import { Tabs } from '@/components/ui/Tabs';
@@ -57,7 +58,17 @@ export function TeamOwnerWorkspace({
   const [bidding, setBidding] = React.useState(false);
   const [extraBump, setExtraBump] = React.useState(0);
   const [announcement, setAnnouncement] = React.useState<AuctionBroadcastEvent | null>(null);
+  const [popupNotice, setPopupNotice] = React.useState<LivePopupNotice | null>(null);
   const [clockOffsetMs, setClockOffsetMs] = React.useState(0);
+  const popupTimerRef = React.useRef<number | null>(null);
+
+  const showPopup = React.useCallback((notice: LivePopupNotice, durationMs = 3400) => {
+    setPopupNotice(notice);
+    if (popupTimerRef.current) window.clearTimeout(popupTimerRef.current);
+    popupTimerRef.current = window.setTimeout(() => {
+      setPopupNotice(null);
+    }, durationMs);
+  }, []);
 
   const syncState = React.useCallback(async () => {
     const res = await fetch(`/api/tournaments/${tournament.slug}/auction/state`, {
@@ -91,7 +102,26 @@ export function TeamOwnerWorkspace({
       return;
     }
 
+    if (ev.type === 'STAGE_MESSAGE' && ev.message) {
+      showPopup({
+        id: `msg-${ev.timestamp}`,
+        kind: 'stage_message',
+        message: ev.message,
+      }, 5000);
+      return;
+    }
+
     if (ev.type === 'BID_PLACED' && ev.price && ev.teamId) {
+      const tm = allTeams.find((t) => t.id === ev.teamId);
+      showPopup({
+        id: `bid-${ev.price}-${ev.timestamp}`,
+        kind: 'highest_bid',
+        teamName: ev.teamName ?? tm?.name ?? 'Team',
+        teamShortCode: ev.teamShortCode ?? tm?.short_code,
+        teamColor: ev.teamColor ?? tm?.primary_color,
+        amount: ev.price,
+        extendedLabel: ev.bidExtended ? 'Timer Extended' : undefined,
+      });
       setAuction((prev) =>
         prev
           ? {
@@ -120,7 +150,7 @@ export function TeamOwnerWorkspace({
           : prev
       );
     }
-  }, []);
+  }, [allTeams, showPopup]);
 
   const { connected, sendAnnouncement } = useAuctionRealtime({
     tournamentId: tournament.id,
@@ -203,7 +233,12 @@ export function TeamOwnerWorkspace({
           price: json.bid.amount ?? targetBidAmount,
           teamId: team.id,
           teamName: team.name,
+          teamShortCode: team.short_code,
+          teamColor: team.primary_color,
           countdownEndsAt: json.bid.countdown_ends_at ?? auction?.countdown_ends_at,
+          bidExtended:
+            Boolean(json.bid.countdown_ends_at) &&
+            json.bid.countdown_ends_at !== auction?.countdown_ends_at,
           timestamp: Date.now(),
         });
       }
@@ -238,6 +273,8 @@ export function TeamOwnerWorkspace({
 
   return (
     <div className="space-y-6">
+      <AuctionLivePopup notice={popupNotice} />
+
       {/* Team Identity & Purse Banner */}
       <Card className="border-[#6C4DFF]/35 bg-[#12121A]">
         <CardContent className="p-5 sm:p-6">

@@ -4,11 +4,23 @@ import * as React from 'react';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 
 export interface AuctionBroadcastEvent {
-  type: 'SOLD' | 'UNSOLD' | 'UNDO' | 'LOT_CHANGED' | 'BID_PLACED' | 'TIMER_UPDATED' | 'SYNC_STATE';
+  type:
+    | 'SOLD'
+    | 'UNSOLD'
+    | 'UNDO'
+    | 'LOT_CHANGED'
+    | 'BID_PLACED'
+    | 'TIMER_UPDATED'
+    | 'STAGE_MESSAGE'
+    | 'SYNC_STATE';
   playerName?: string;
   teamId?: string;
   teamName?: string;
+  teamShortCode?: string;
+  teamColor?: string;
   price?: number;
+  bidExtended?: boolean;
+  message?: string;
   bidId?: string;
   lotId?: string;
   playerId?: string;
