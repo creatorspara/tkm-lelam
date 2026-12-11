@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TKM LELAM — Live Auction Engine (1920×1080)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Malayalam:wght@500;700;800&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --purple-primary: #6C4DFF;
+      --purple-lavender: #A78BFA;
+      --purple-soft: #D1C4FF;
+      --bg-obsidian: #0A0A0F;
+      --bg-charcoal: #12121A;
+      --text-white: #F5F5F7;
+      --text-muted: #9292A3;
+      --success: #27C98A;
+      --loop: 12s;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 100vw; height: 100vh;
+      background: var(--bg-obsidian); overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Sora', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    #stage {
+      position: relative; width: 1920px; height: 1080px; flex-shrink: 0;
+      background: radial-gradient(circle at 50% 48%, #161326 0%, var(--bg-charcoal) 45%, var(--bg-obsidian) 100%);
+      overflow: hidden; transform-origin: center center;
+    }
+    .orb {
+      position: absolute; width: 900px; height: 900px; left: 510px; top: 90px; border-radius: 50%; filter: blur(115px);
+      background: radial-gradient(circle, rgba(39, 201, 138, 0.16) 0%, rgba(108, 77, 255, 0.28) 45%, transparent 72%);
+      animation: pulse var(--loop) ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 0.75; }
+      50%      { transform: scale(1.14); opacity: 1; }
+    }
+    .broadcast-frame { position: absolute; inset: 44px; border: 1px solid rgba(167, 139, 250, 0.14); pointer-events: none; }
+    .corner { position: absolute; width: 34px; height: 34px; border-color: var(--purple-lavender); border-style: solid; opacity: 0.7; }
+    .c-tl { top: -1px; left: -1px; border-width: 3px 0 0 3px; }
+    .c-tr { top: -1px; right: -1px; border-width: 3px 3px 0 0; }
+    .c-bl { bottom: -1px; left: -1px; border-width: 0 0 3px 3px; }
+    .c-br { bottom: -1px; right: -1px; border-width: 0 3px 3px 0; }
+
+    .center {
+      position: relative; z-index: 10; width: 100%; height: 100%;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 80px 140px;
+    }
+    .live-pill {
+      display: inline-flex; align-items: center; gap: 12px; padding: 12px 28px; border-radius: 999px;
+      border: 1px solid rgba(39, 201, 138, 0.45); background: rgba(39, 201, 138, 0.1);
+      font-size: 18px; font-weight: 800; letter-spacing: 0.24em; text-transform: uppercase; color: var(--success);
+    }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--success); box-shadow: 0 0 12px var(--success); }
+    .headline {
+      margin-top: 34px; font-size: 96px; font-weight: 800; line-height: 1.04; letter-spacing: -0.03em; color: var(--text-white);
+    }
+    .headline span { color: var(--purple-lavender); }
+    .grid {
+      margin-top: 54px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; width: 100%; max-width: 1460px;
+    }
+    .panel {
+      padding: 34px; border-radius: 22px; border: 1px solid rgba(167, 139, 250, 0.22);
+      background: rgba(18, 18, 26, 0.85); text-align: left;
+    }
+    .panel-k { font-size: 15px; font-weight: 800; letter-spacing: 0.2em; color: var(--purple-lavender); text-transform: uppercase; }
+    .panel-v { margin-top: 12px; font-size: 30px; font-weight: 800; color: var(--text-white); }
+    .panel-d { margin-top: 10px; font-size: 19px; color: var(--text-muted); line-height: 1.45; }
+    .vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 50%, transparent 56%, rgba(5, 5, 8, 0.72) 100%); z-index: 20; }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <div class="orb"></div>
+    <div class="broadcast-frame"><div class="corner c-tl"></div><div class="corner c-tr"></div><div class="corner c-bl"></div><div class="corner c-br"></div></div>
+    <div class="center">
+      <div class="live-pill"><span class="dot"></span>REALTIME AUCTION ENGINE</div>
+      <h1 class="headline">BUILD YOUR XI.<br /><span>OWN THE MOMENT.</span></h1>
+      <div class="grid">
+        <div class="panel">
+          <div class="panel-k">01 · ATOMIC BIDDING</div>
+          <div class="panel-v">Zero-Conflict Bids</div>
+          <div class="panel-d">Simultaneous team bids are serialized atomically with instant purse &amp; squad-cap validation.</div>
+        </div>
+        <div class="panel">
+          <div class="panel-k">02 · MOBILE PASS</div>
+          <div class="panel-v">1-Tap Team Join</div>
+          <div class="panel-d">Team owners join with their unique franchise code and bid directly from mobile or floor.</div>
+        </div>
+        <div class="panel">
+          <div class="panel-k">03 · BROADCAST STAGE</div>
+          <div class="panel-v">16:9 Live Projector</div>
+          <div class="panel-d">Designed for big-screen college auditoriums with live countdowns, chimes, and instant sold graphics.</div>
+        </div>
+      </div>
+    </div>
+    <div class="vignette"></div>
+  </div>
+  <script>
+    const stage = document.getElementById('stage');
+    function fitStage() {
+      stage.style.transform = `scale(${Math.max(window.innerWidth / 1920, window.innerHeight / 1080)})`;
+    }
+    window.addEventListener('resize', fitStage);
+    fitStage();
+  </script>
+</body>
+</html>
