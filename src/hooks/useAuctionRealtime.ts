@@ -11,6 +11,7 @@ export interface AuctionBroadcastEvent {
     | 'LOT_CHANGED'
     | 'BID_PLACED'
     | 'TIMER_UPDATED'
+    | 'BREAK_TOGGLED'
     | 'STAGE_MESSAGE'
     | 'SYNC_STATE';
   playerName?: string;
@@ -28,6 +29,7 @@ export interface AuctionBroadcastEvent {
   pausedRemainingSeconds?: number | null;
   timerSeconds?: number;
   status?: string;
+  isBreak?: boolean;
   timestamp: number;
 }
 

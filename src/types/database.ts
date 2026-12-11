@@ -107,6 +107,7 @@ export interface AuctionRow {
   current_highest_team_id: string | null;
   countdown_ends_at: string | null;
   paused_remaining_seconds: number | null;
+  is_break?: boolean;
   bid_increment_default: number;
   timer_seconds: number;
   extension_seconds: number;

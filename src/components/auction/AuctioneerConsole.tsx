@@ -19,6 +19,7 @@ import {
   ExternalLink,
   Hand,
   Users,
+  Coffee,
 } from 'lucide-react';
 import type {
   AuctionRow,
@@ -170,6 +171,20 @@ export function AuctioneerConsole({
             bids: prev?.bids ?? initialBids,
           };
         });
+      } else if (ev.type === 'BREAK_TOGGLED') {
+        setLiveSnapshot((prev) => {
+          const baseAuction = prev?.auction ?? initialAuction;
+          if (!baseAuction) return prev;
+          return {
+            auction: {
+              ...baseAuction,
+              is_break: Boolean(ev.isBreak),
+            },
+            teams: prev?.teams ?? initialTeams,
+            lots: prev?.lots ?? initialLots,
+            bids: prev?.bids ?? initialBids,
+          };
+        });
       }
     },
     [initialAuction, initialTeams, initialLots, initialBids, soundEnabled]
@@ -216,7 +231,9 @@ export function AuctioneerConsole({
         | 'complete'
         | 'set_timer'
         | 'extend_timer'
-        | 'floor_bid',
+        | 'floor_bid'
+        | 'start_break'
+        | 'end_break',
       opts?: { lotId?: string; seconds?: number; teamId?: string; amount?: number }
     ) => {
       setBusyAction(action);
@@ -288,6 +305,12 @@ export function AuctioneerConsole({
             countdownEndsAt: json.result.countdown_ends_at,
             pausedRemainingSeconds: json.result.paused_remaining_seconds,
             status: json.result.status,
+            timestamp: Date.now(),
+          });
+        } else if (action === 'start_break' || action === 'end_break') {
+          void sendAnnouncement({
+            type: 'BREAK_TOGGLED',
+            isBreak: action === 'start_break',
             timestamp: Date.now(),
           });
         } else {
@@ -449,6 +472,14 @@ export function AuctioneerConsole({
               leftIcon={<RotateCcw className="h-4 w-4" />}
             >
               Undo Last
+            </Button>
+            <Button
+              variant={auction?.is_break ? 'warning' : 'secondary'}
+              isLoading={busyAction === 'start_break' || busyAction === 'end_break'}
+              onClick={() => runControl(auction?.is_break ? 'end_break' : 'start_break')}
+              leftIcon={<Coffee className="h-4 w-4" />}
+            >
+              {auction?.is_break ? 'End Break' : 'Break Time'}
             </Button>
             <Link href={`/tournaments/${tournament.slug}/live`} target="_blank">
               <Button variant="ghost" size="sm" rightIcon={<ExternalLink className="h-3.5 w-3.5" />}>

@@ -16,6 +16,8 @@ const ControlSchema = z.object({
     'set_timer',
     'extend_timer',
     'floor_bid',
+    'start_break',
+    'end_break',
   ]),
   lotId: z.string().uuid().optional(),
   seconds: z.number().int().min(5).max(300).optional(),
@@ -116,6 +118,17 @@ export async function POST(
     return NextResponse.json({ outcome: 'unsold', result: data });
   }
 
+  if (action === 'start_break' || action === 'end_break') {
+    const { data, error } = await supabase.rpc('set_auction_break_mode', {
+      p_auction_id: auction.id,
+      p_is_break: action === 'start_break',
+    });
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    return NextResponse.json({ outcome: action, result: data });
+  }
+
   if (action === 'undo_last') {
     const { data, error } = await supabase.rpc('undo_last_auction_transaction', {
       p_auction_id: auction.id,
@@ -134,6 +147,13 @@ export async function POST(
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
+  }
+
+  if (action === 'next_player' || action === 'resume') {
+    await guard.adminClient
+      .from('auctions')
+      .update({ is_break: false })
+      .eq('id', auction.id);
   }
 
   return NextResponse.json({ outcome: action, result: data });

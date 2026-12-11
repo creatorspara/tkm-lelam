@@ -234,6 +234,22 @@ export function PublicLiveViewer({
               }
             : prev
         );
+      } else if (ev.type === 'BREAK_TOGGLED') {
+        setAuction((prev) =>
+          prev
+            ? {
+                ...prev,
+                is_break: Boolean(ev.isBreak),
+              }
+            : prev
+        );
+        showPopup({
+          id: `break-${ev.timestamp}`,
+          kind: 'timer_extended',
+          message: ev.isBreak
+            ? 'Break Time — Broadcast Sponsor Stage Active'
+            : 'Break Ended — Returning to Live Auction',
+        });
       }
     },
     [teams, soundEnabled, showPopup]
@@ -303,22 +319,26 @@ export function PublicLiveViewer({
           <div className="flex items-center gap-2.5">
             <Badge
               variant={
-                auction?.status === 'live'
-                  ? 'live'
-                  : auction?.status === 'paused'
-                    ? 'warning'
-                    : auction?.status === 'completed'
-                      ? 'success'
-                      : 'purple'
+                auction?.is_break
+                  ? 'warning'
+                  : auction?.status === 'live'
+                    ? 'live'
+                    : auction?.status === 'paused'
+                      ? 'warning'
+                      : auction?.status === 'completed'
+                        ? 'success'
+                        : 'purple'
               }
             >
-              {auction?.status === 'live'
-                ? 'LIVE AUCTION'
-                : auction?.status === 'paused'
-                  ? 'PAUSED'
-                  : auction?.status === 'completed'
-                    ? 'COMPLETED'
-                    : 'SCHEDULED'}
+              {auction?.is_break
+                ? 'BREAK TIME'
+                : auction?.status === 'live'
+                  ? 'LIVE AUCTION'
+                  : auction?.status === 'paused'
+                    ? 'PAUSED'
+                    : auction?.status === 'completed'
+                      ? 'COMPLETED'
+                      : 'SCHEDULED'}
             </Badge>
 
             {currentLot && (
@@ -508,7 +528,7 @@ export function PublicLiveViewer({
       {/* ZONES B & C — MAIN SINGLE-SCREEN BROADCAST ARENA                     */}
       {/* =================================================================== */}
       <div className="relative z-10 mx-auto flex w-full max-w-[1720px] flex-1 min-h-0 flex-col justify-center px-4 py-4 sm:px-6 lg:px-10 lg:py-5">
-        {currentLot && currentPlayer ? (
+        {currentLot && currentPlayer && !auction?.is_break ? (
           <div className="grid h-full min-h-0 grid-cols-1 items-center gap-6 lg:grid-cols-12 lg:gap-10">
             {/* ZONE B — PLAYER SHOWCASE (5 Columns) */}
             <section
@@ -724,16 +744,42 @@ export function PublicLiveViewer({
               )}
             </section>
           </div>
-        ) : (
+        ) : auction?.status === 'completed' && !auction?.is_break ? (
           <EmptyState
             icon={<Trophy className="h-6 w-6" />}
-            title={
-              auction?.status === 'completed'
-                ? 'Auction Completed'
-                : 'Auction Broadcast Stage Ready'
-            }
-            description="When the Auctioneer presents the next player, their trading card, live valuation, and countdown appear here automatically."
+            title="Auction Completed"
+            description="All queued lots have been resolved for this tournament."
           />
+        ) : (
+          <div className="relative h-full w-full overflow-hidden rounded-2xl border border-[#292936] bg-[#0A0A0F] shadow-[0_24px_70px_-20px_rgba(0,0,0,0.9)]">
+            <iframe
+              src="/media/sponsor-loop.html"
+              title="TKM LELAM Broadcast Sponsor Loop"
+              className="h-full w-full border-0 pointer-events-none"
+            />
+
+            {/* Subtle Broadcast Stage Overlay */}
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center justify-end bg-gradient-to-t from-[#0A0A0F]/90 via-[#0A0A0F]/40 to-transparent px-6 pb-6 pt-16 text-center">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[#6C4DFF]/40 bg-[#12121A]/85 px-4 py-1.5 backdrop-blur-md">
+                <span
+                  className={cn(
+                    'h-2 w-2 rounded-full animate-pulse',
+                    auction?.is_break ? 'bg-[#F2B84B]' : 'bg-[#6C4DFF]'
+                  )}
+                />
+                <span className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#F5F5F7]">
+                  {auction?.is_break
+                    ? 'Break Time · Intermission'
+                    : 'Auction Broadcast Stage Ready'}
+                </span>
+              </div>
+              <p className="mt-2 max-w-2xl text-xs font-medium text-[#D1C4FF]/85 sm:text-sm">
+                {auction?.is_break
+                  ? 'The auctioneer has paused the stage for a short break. Live bidding resumes shortly.'
+                  : 'When the Auctioneer presents the next player, their trading card, live valuation, and countdown appear here automatically.'}
+              </p>
+            </div>
+          </div>
         )}
       </div>
 

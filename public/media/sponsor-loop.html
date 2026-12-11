@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TKM LELAM — Broadcast Sponsor Loop (1920×1080)</title>
+
+  <!-- Official Brand Kit Typography: Sora & Noto Sans Malayalam -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Noto+Sans+Malayalam:wght@500;700;800&family=Sora:wght@500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <style>
+    :root {
+      /* Official TKM LELAM Brand Palette */
+      --purple-primary: #6C4DFF;
+      --purple-lavender: #A78BFA;
+      --purple-soft: #D1C4FF;
+      --bg-obsidian: #0A0A0F;
+      --bg-charcoal: #12121A;
+      --text-white: #F5F5F7;
+
+      /* Master Seamless Loop Duration (All sub-animations divide evenly into 12s) */
+      --loop: 12s;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #050508;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Sora', sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* Fixed 1920x1080 Full HD Broadcast Stage (Auto-scales cleanly to any screen) */
+    #stage {
+      position: relative;
+      width: 1920px;
+      height: 1080px;
+      background: radial-gradient(circle at 50% 48%, #161326 0%, var(--bg-charcoal) 42%, var(--bg-obsidian) 100%);
+      overflow: hidden;
+      transform-origin: center center;
+      box-shadow: 0 0 80px rgba(0, 0, 0, 0.9);
+    }
+
+    /* =========================================================
+       LAYER 1: VOLUMETRIC STUDIO LIGHTING (12s Periodic Orbits)
+       ========================================================= */
+    .ambient-glow {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(110px);
+      will-change: transform, opacity;
+    }
+
+    .orb-1 {
+      width: 900px;
+      height: 900px;
+      left: 510px;
+      top: 90px;
+      background: radial-gradient(circle, rgba(108, 77, 255, 0.34) 0%, rgba(108, 77, 255, 0) 70%);
+      animation: orbBreath var(--loop) ease-in-out infinite;
+    }
+
+    .orb-2 {
+      width: 720px;
+      height: 500px;
+      left: 160px;
+      top: 290px;
+      background: radial-gradient(circle, rgba(167, 139, 250, 0.22) 0%, rgba(167, 139, 250, 0) 72%);
+      animation: orbOrbitLeft var(--loop) ease-in-out infinite;
+    }
+
+    .orb-3 {
+      width: 720px;
+      height: 500px;
+      right: 160px;
+      top: 290px;
+      background: radial-gradient(circle, rgba(108, 77, 255, 0.24) 0%, rgba(108, 77, 255, 0) 72%);
+      animation: orbOrbitRight var(--loop) ease-in-out infinite;
+    }
+
+    @keyframes orbBreath {
+      0%, 100% { transform: scale(1) translateY(0px); opacity: 0.72; }
+      50%      { transform: scale(1.16) translateY(-18px); opacity: 1; }
+    }
+
+    @keyframes orbOrbitLeft {
+      0%, 100% { transform: translate(0px, 0px) scale(1); opacity: 0.55; }
+      25%      { transform: translate(90px, -60px) scale(1.1); opacity: 0.85; }
+      50%      { transform: translate(150px, 20px) scale(0.95); opacity: 0.65; }
+      75%      { transform: translate(50px, 70px) scale(1.08); opacity: 0.8; }
+    }
+
+    @keyframes orbOrbitRight {
+      0%, 100% { transform: translate(0px, 0px) scale(1); opacity: 0.55; }
+      25%      { transform: translate(-90px, 60px) scale(1.1); opacity: 0.85; }
+      50%      { transform: translate(-150px, -20px) scale(0.95); opacity: 0.65; }
+      75%      { transform: translate(-50px, -70px) scale(1.08); opacity: 0.8; }
+    }
+
+    /* =========================================================
+       LAYER 2: BRAND KIT PITCH GEOMETRY (3D Isometric Floor)
+       ========================================================= */
+    .pitch-plane {
+      position: absolute;
+      inset: 0;
+      perspective: 1100px;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .pitch-svg-wrap {
+      position: absolute;
+      width: 2100px;
+      height: 1200px;
+      left: -90px;
+      top: 80px;
+      transform: rotateX(62deg) rotateZ(-8deg) translateY(110px);
+      transform-style: preserve-3d;
+      opacity: 0.32;
+      mask-image: radial-gradient(ellipse 68% 60% at 50% 50%, rgba(0,0,0,1) 15%, rgba(0,0,0,0) 85%);
+      -webkit-mask-image: radial-gradient(ellipse 68% 60% at 50% 50%, rgba(0,0,0,1) 15%, rgba(0,0,0,0) 85%);
+      animation: pitchFloat var(--loop) ease-in-out infinite;
+    }
+
+    @keyframes pitchFloat {
+      0%, 100% { transform: rotateX(62deg) rotateZ(-8deg) translateY(110px) scale(1); }
+      50%      { transform: rotateX(60deg) rotateZ(-6.5deg) translateY(96px) scale(1.03); }
+    }
+
+    .pitch-line {
+      fill: none;
+      stroke: var(--purple-lavender);
+      stroke-width: 2;
+      stroke-opacity: 0.35;
+    }
+
+    .pitch-pulse {
+      fill: none;
+      stroke: var(--purple-soft);
+      stroke-width: 3;
+      stroke-dasharray: 180 1820;
+      filter: drop-shadow(0 0 10px var(--purple-primary));
+      animation: pitchScan 6s linear infinite;
+    }
+
+    @keyframes pitchScan {
+      0%   { stroke-dashoffset: 2000; opacity: 0.9; }
+      100% { stroke-dashoffset: 0; opacity: 0.9; }
+    }
+
+    /* =========================================================
+       LAYER 3: BRAND KIT DYNAMIC CHEVRON ARCHITECTURE
+       ========================================================= */
+    .chevron-wings {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .chevron-group {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 680px;
+      height: 760px;
+    }
+
+    .chevron-left  { left: -40px; }
+    .chevron-right { right: -40px; transform: translateY(-50%) scaleX(-1); }
+
+    .chev-stroke {
+      fill: none;
+      stroke: var(--purple-primary);
+      stroke-width: 2.2;
+      opacity: 0.14;
+    }
+
+    .chev-energy {
+      fill: none;
+      stroke: url(#chevronGrad);
+      stroke-width: 3.5;
+      filter: drop-shadow(0 0 12px rgba(108, 77, 255, 0.85));
+      opacity: 0;
+      animation: chevronPulse 4s ease-in-out infinite;
+    }
+
+    .chev-delay-1 { animation-delay: 0s; }
+    .chev-delay-2 { animation-delay: 0.45s; }
+    .chev-delay-3 { animation-delay: 0.9s; }
+    .chev-delay-4 { animation-delay: 1.35s; }
+
+    @keyframes chevronPulse {
+      0%   { opacity: 0.08; transform: translateX(0px); }
+      30%  { opacity: 0.88; transform: translateX(-14px); }
+      65%  { opacity: 0.18; transform: translateX(-24px); }
+      100% { opacity: 0.08; transform: translateX(0px); }
+    }
+
+    /* =========================================================
+       LAYER 4: DIAGONAL BROADCAST LIGHT STREAKS (6s Loop)
+       ========================================================= */
+    .light-sweeps {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .beam {
+      position: absolute;
+      top: -25%;
+      height: 150%;
+      transform: rotate(22deg);
+      will-change: transform, opacity;
+    }
+
+    .beam-1 {
+      width: 260px;
+      left: -400px;
+      background: linear-gradient(90deg, transparent 0%, rgba(108, 77, 255, 0.14) 45%, rgba(209, 196, 255, 0.22) 50%, rgba(108, 77, 255, 0.08) 60%, transparent 100%);
+      animation: beamSweep1 6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
+
+    .beam-2 {
+      width: 110px;
+      left: -400px;
+      background: linear-gradient(90deg, transparent 0%, rgba(209, 196, 255, 0.24) 50%, transparent 100%);
+      animation: beamSweep2 12s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
+
+    @keyframes beamSweep1 {
+      0%   { transform: translateX(0px) rotate(22deg); opacity: 0; }
+      15%  { opacity: 1; }
+      70%  { opacity: 0.8; }
+      100% { transform: translateX(2850px) rotate(22deg); opacity: 0; }
+    }
+
+    @keyframes beamSweep2 {
+      0%, 35% { transform: translateX(0px) rotate(22deg); opacity: 0; }
+      48%     { opacity: 0.9; }
+      85%     { opacity: 0.5; }
+      100%    { transform: translateX(2850px) rotate(22deg); opacity: 0; }
+    }
+
+    /* =========================================================
+       LAYER 5: PERIODIC CANVAS PARTICLES
+       ========================================================= */
+    #particles {
+      position: absolute;
+      inset: 0;
+      width: 1920px;
+      height: 1080px;
+      pointer-events: none;
+    }
+
+    /* =========================================================
+       LAYER 6: BROADCAST HUD FRAME & TECHNICAL LINES
+       ========================================================= */
+    .broadcast-frame {
+      position: absolute;
+      inset: 44px;
+      border: 1px solid rgba(167, 139, 250, 0.14);
+      pointer-events: none;
+    }
+
+    .corner {
+      position: absolute;
+      width: 34px;
+      height: 34px;
+      border-color: var(--purple-lavender);
+      border-style: solid;
+      opacity: 0.7;
+    }
+
+    .c-tl { top: -1px; left: -1px; border-width: 3px 0 0 3px; }
+    .c-tr { top: -1px; right: -1px; border-width: 3px 3px 0 0; }
+    .c-bl { bottom: -1px; left: -1px; border-width: 0 0 3px 3px; }
+    .c-br { bottom: -1px; right: -1px; border-width: 0 3px 3px 0; }
+
+    .scanline-top,
+    .scanline-bottom {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--purple-primary), var(--purple-soft), var(--purple-primary), transparent);
+      animation: barPulse 6s ease-in-out infinite;
+    }
+
+    .scanline-top    { top: -1px; width: 520px; }
+    .scanline-bottom { bottom: -1px; width: 520px; animation-delay: -3s; }
+
+    @keyframes barPulse {
+      0%, 100% { width: 420px; opacity: 0.45; }
+      50%      { width: 880px; opacity: 1; }
+    }
+
+    /* =========================================================
+       LAYER 7: CENTRAL HERO SPONSOR LOCKUP
+       ========================================================= */
+    .hero-wrapper {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+      animation: heroFloat var(--loop) ease-in-out infinite;
+    }
+
+    @keyframes heroFloat {
+      0%, 100% { transform: scale(1) translateY(0px); }
+      50%      { transform: scale(1.018) translateY(-6px); }
+    }
+
+    /* Glassmorphic Broadcast Medallion Backing */
+    .sponsor-plate {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 66px 104px 72px;
+      border-radius: 26px;
+      background: linear-gradient(
+        155deg,
+        rgba(24, 21, 38, 0.84) 0%,
+        rgba(14, 13, 22, 0.90) 55%,
+        rgba(20, 17, 34, 0.86) 100%
+      );
+      border: 1px solid rgba(167, 139, 250, 0.28);
+      box-shadow:
+        0 30px 90px rgba(0, 0, 0, 0.72),
+        0 0 70px rgba(108, 77, 255, 0.22),
+        inset 0 1px 0 rgba(209, 196, 255, 0.24),
+        inset 0 -1px 0 rgba(108, 77, 255, 0.2);
+      overflow: hidden;
+    }
+
+    /* Metallic Specular Sweep Across Sponsor Plate */
+    .sponsor-plate::after {
+      content: '';
+      position: absolute;
+      top: -20%;
+      left: -55%;
+      width: 42%;
+      height: 140%;
+      background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(209, 196, 255, 0.04) 35%,
+        rgba(209, 196, 255, 0.14) 50%,
+        rgba(209, 196, 255, 0.04) 65%,
+        transparent 100%
+      );
+      transform: skewX(-24deg);
+      animation: plateSheen 6s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+      pointer-events: none;
+    }
+
+    @keyframes plateSheen {
+      0%   { left: -60%; }
+      45%  { left: 135%; }
+      100% { left: 135%; }
+    }
+
+    /* Top Accent Trim Inside Plate */
+    .plate-accent-top {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 340px;
+      height: 3px;
+      background: linear-gradient(90deg, transparent, var(--purple-primary), var(--purple-soft), var(--purple-primary), transparent);
+      box-shadow: 0 0 18px var(--purple-primary);
+    }
+
+    /* Sponsor Statement Header */
+    .sponsor-kicker {
+      display: flex;
+      align-items: center;
+      gap: 26px;
+      margin-bottom: 42px;
+    }
+
+    .kicker-line {
+      width: 96px;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--purple-lavender));
+      animation: kickerLinePulse 6s ease-in-out infinite;
+    }
+
+    .kicker-line.right {
+      background: linear-gradient(270deg, transparent, var(--purple-lavender));
+    }
+
+    @keyframes kickerLinePulse {
+      0%, 100% { width: 84px; opacity: 0.65; }
+      50%      { width: 120px; opacity: 1; }
+    }
+
+    .kicker-text {
+      font-family: 'Sora', sans-serif;
+      font-weight: 600;
+      font-size: 27px;
+      letter-spacing: 0.36em;
+      text-indent: 0.36em;
+      color: var(--purple-soft);
+      text-transform: uppercase;
+      text-shadow: 0 0 24px rgba(108, 77, 255, 0.6);
+      white-space: nowrap;
+    }
+
+    /* Main Brand Lockup Row (Monogram + Stacked English/Malayalam Wordmark) */
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 54px;
+    }
+
+    /* Logo Container with Halo & Glint */
+    .logo-emblem {
+      position: relative;
+      width: 230px;
+      height: 252px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .logo-halo {
+      position: absolute;
+      width: 240px;
+      height: 240px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(108, 77, 255, 0.45) 0%, rgba(108, 77, 255, 0) 68%);
+      animation: haloPulse 4s ease-in-out infinite;
+    }
+
+    @keyframes haloPulse {
+      0%, 100% { transform: scale(0.95); opacity: 0.65; }
+      50%      { transform: scale(1.12); opacity: 1; }
+    }
+
+    .logo-svg {
+      position: relative;
+      width: 218px;
+      height: 240px;
+      filter: drop-shadow(0 12px 28px rgba(108, 77, 255, 0.48));
+      animation: logoBreath 6s ease-in-out infinite;
+    }
+
+    @keyframes logoBreath {
+      0%, 100% { transform: scale(1); filter: drop-shadow(0 12px 26px rgba(108, 77, 255, 0.45)); }
+      50%      { transform: scale(1.035); filter: drop-shadow(0 16px 40px rgba(167, 139, 250, 0.68)); }
+    }
+
+    /* Vertical Divider Between Monogram & Wordmark */
+    .lockup-divider {
+      width: 2px;
+      height: 196px;
+      background: linear-gradient(180deg, transparent 0%, rgba(167, 139, 250, 0.55) 50%, transparent 100%);
+    }
+
+    /* Wordmark Typography Stack */
+    .wordmark-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .wordmark-en {
+      position: relative;
+      font-family: 'Sora', sans-serif;
+      font-weight: 800;
+      font-size: 114px;
+      line-height: 0.98;
+      letter-spacing: 0.03em;
+      color: var(--text-white);
+      background: linear-gradient(
+        110deg,
+        #F5F5F7 0%,
+        #F5F5F7 38%,
+        #FFFFFF 48%,
+        #D1C4FF 52%,
+        #F5F5F7 62%,
+        #F5F5F7 100%
+      );
+      background-size: 260% 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.55));
+      animation: textShimmer 6s linear infinite;
+      white-space: nowrap;
+    }
+
+    @keyframes textShimmer {
+      0%   { background-position: 130% 0; }
+      55%  { background-position: -130% 0; }
+      100% { background-position: -130% 0; }
+    }
+
+    .wordmark-ml {
+      font-family: 'Noto Sans Malayalam', 'Sora', sans-serif;
+      font-weight: 700;
+      font-size: 62px;
+      line-height: 1.25;
+      letter-spacing: 0.02em;
+      color: var(--purple-soft);
+      text-shadow:
+        0 4px 20px rgba(108, 77, 255, 0.45),
+        0 2px 6px rgba(0, 0, 0, 0.6);
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+      white-space: nowrap;
+    }
+
+    .wordmark-ml .latin-prefix {
+      font-family: 'Sora', sans-serif;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: var(--purple-lavender);
+    }
+
+    /* Subtle Geometric Progress/Energy Bar Beneath Lockup */
+    .plate-energy-bar {
+      position: relative;
+      width: 100%;
+      height: 3px;
+      margin-top: 44px;
+      background: rgba(167, 139, 250, 0.14);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .plate-energy-runner {
+      position: absolute;
+      top: 0;
+      left: -35%;
+      width: 35%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, var(--purple-primary), var(--purple-soft), transparent);
+      box-shadow: 0 0 14px var(--purple-primary);
+      animation: runnerSlide 4s linear infinite;
+    }
+
+    @keyframes runnerSlide {
+      0%   { left: -35%; }
+      100% { left: 100%; }
+    }
+
+    /* Subtle Vignette for Cinema Broadcast Depth */
+    .vignette {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse 80% 80% at 50% 50%, transparent 55%, rgba(5, 5, 9, 0.78) 100%);
+      pointer-events: none;
+      z-index: 20;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <!-- 1. Volumetric Studio Glow -->
+    <div class="ambient-glow">
+      <div class="orb orb-1"></div>
+      <div class="orb orb-2"></div>
+      <div class="orb orb-3"></div>
+    </div>
+
+    <!-- 2. Brand Kit: Pitch Geometry Wireframe -->
+    <div class="pitch-plane">
+      <div class="pitch-svg-wrap">
+        <svg viewBox="0 0 1800 1000" width="100%" height="100%">
+          <!-- Outer Touchlines -->
+          <rect x="100" y="80" width="1600" height="840" class="pitch-line" />
+          <rect x="100" y="80" width="1600" height="840" class="pitch-pulse" />
+          <!-- Halfway Line & Center Circle -->
+          <line x1="900" y1="80" x2="900" y2="920" class="pitch-line" />
+          <circle cx="900" cy="500" r="145" class="pitch-line" />
+          <circle cx="900" cy="500" r="145" class="pitch-pulse" />
+          <circle cx="900" cy="500" r="6" fill="#A78BFA" opacity="0.6" />
+          <!-- Left Penalty Box -->
+          <rect x="100" y="250" width="260" height="500" class="pitch-line" />
+          <rect x="100" y="370" width="95" height="260" class="pitch-line" />
+          <path d="M 360 390 A 130 130 0 0 1 360 610" class="pitch-line" />
+          <!-- Right Penalty Box -->
+          <rect x="1440" y="250" width="260" height="500" class="pitch-line" />
+          <rect x="1605" y="370" width="95" height="260" class="pitch-line" />
+          <path d="M 1440 390 A 130 130 0 0 0 1440 610" class="pitch-line" />
+        </svg>
+      </div>
+    </div>
+
+    <!-- 3. Brand Kit: Dynamic Chevron Architecture -->
+    <div class="chevron-wings">
+      <svg class="chevron-group chevron-left" viewBox="0 0 600 760">
+        <defs>
+          <linearGradient id="chevronGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#6C4DFF" stop-opacity="0.1" />
+            <stop offset="60%" stop-color="#A78BFA" stop-opacity="0.9" />
+            <stop offset="100%" stop-color="#D1C4FF" stop-opacity="1" />
+          </linearGradient>
+        </defs>
+        <!-- Structural Base Chevrons -->
+        <polyline points="460,80 280,380 460,680" class="chev-stroke" />
+        <polyline points="370,80 190,380 370,680" class="chev-stroke" />
+        <polyline points="280,80 100,380 280,680" class="chev-stroke" />
+        <polyline points="190,80 10,380 190,680" class="chev-stroke" />
+        <!-- Animated Energy Chevrons -->
+        <polyline points="460,80 280,380 460,680" class="chev-energy chev-delay-1" />
+        <polyline points="370,80 190,380 370,680" class="chev-energy chev-delay-2" />
+        <polyline points="280,80 100,380 280,680" class="chev-energy chev-delay-3" />
+        <polyline points="190,80 10,380 190,680" class="chev-energy chev-delay-4" />
+      </svg>
+
+      <svg class="chevron-group chevron-right" viewBox="0 0 600 760">
+        <polyline points="460,80 280,380 460,680" class="chev-stroke" />
+        <polyline points="370,80 190,380 370,680" class="chev-stroke" />
+        <polyline points="280,80 100,380 280,680" class="chev-stroke" />
+        <polyline points="190,80 10,380 190,680" class="chev-stroke" />
+        <polyline points="460,80 280,380 460,680" class="chev-energy chev-delay-1" />
+        <polyline points="370,80 190,380 370,680" class="chev-energy chev-delay-2" />
+        <polyline points="280,80 100,380 280,680" class="chev-energy chev-delay-3" />
+        <polyline points="190,80 10,380 190,680" class="chev-energy chev-delay-4" />
+      </svg>
+    </div>
+
+    <!-- 4. Broadcast Diagonal Light Beams -->
+    <div class="light-sweeps">
+      <div class="beam beam-1"></div>
+      <div class="beam beam-2"></div>
+    </div>
+
+    <!-- 5. Seamless Looping Particle Layer -->
+    <canvas id="particles" width="1920" height="1080"></canvas>
+
+    <!-- 6. Broadcast Frame -->
+    <div class="broadcast-frame">
+      <div class="corner c-tl"></div>
+      <div class="corner c-tr"></div>
+      <div class="corner c-bl"></div>
+      <div class="corner c-br"></div>
+      <div class="scanline-top"></div>
+      <div class="scanline-bottom"></div>
+    </div>
+
+    <!-- 7. Central Sponsor Lockup -->
+    <div class="hero-wrapper">
+      <div class="sponsor-plate">
+        <div class="plate-accent-top"></div>
+
+        <!-- Exact Sponsor Statement -->
+        <div class="sponsor-kicker">
+          <span class="kicker-line"></span>
+          <span class="kicker-text">THIS AUCTION IS POWERED BY</span>
+          <span class="kicker-line right"></span>
+        </div>
+
+        <!-- Official Brand Lockup -->
+        <div class="brand-lockup">
+          <div class="logo-emblem">
+            <div class="logo-halo"></div>
+
+            <!--
+              TKM LELAM Shield Monogram (Vector)
+              TIP: If you have your original master vector PNG/SVG file from Figma/Illustrator,
+              you can replace the <svg> below with:
+              <img src="tkm-lelam-logo.svg" class="logo-svg" alt="TKM LELAM" />
+            -->
+            <svg class="logo-svg" viewBox="0 0 220 250" xmlns="http://www.w3.org/2000/svg" aria-label="TKM LELAM Monogram">
+              <defs>
+                <linearGradient id="tkmShieldGrad" x1="15%" y1="0%" x2="85%" y2="100%">
+                  <stop offset="0%" stop-color="#8B72FF" />
+                  <stop offset="45%" stop-color="#6C4DFF" />
+                  <stop offset="100%" stop-color="#5235E8" />
+                </linearGradient>
+                <linearGradient id="tkmEdgeHighlight" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#D1C4FF" stop-opacity="0.9" />
+                  <stop offset="50%" stop-color="#A78BFA" stop-opacity="0.3" />
+                  <stop offset="100%" stop-color="#6C4DFF" stop-opacity="0" />
+                </linearGradient>
+              </defs>
+
+              <!-- Top Horizontal T-Bar -->
+              <polygon points="10,10 210,10 184,38 36,38" fill="url(#tkmShieldGrad)" />
+              <!-- Left Outer Shield Pillar -->
+              <polygon points="18,46 46,74 46,162 66,184 66,216 18,168" fill="url(#tkmShieldGrad)" />
+              <!-- Central T-Stem / K-Spine Descending to Shield Tip -->
+              <polygon points="62,48 92,48 92,238 110,248 110,192 92,172 92,48" fill="url(#tkmShieldGrad)" />
+              <polygon points="62,48 94,48 94,218 110,236 110,248 62,200" fill="url(#tkmShieldGrad)" />
+              <!-- K Upper Diagonal Arm -->
+              <polygon points="106,120 176,50 202,50 132,120" fill="url(#tkmShieldGrad)" />
+              <!-- K Lower Diagonal Arm / M Center Chevron -->
+              <polygon points="106,136 132,136 170,174 170,206 106,142" fill="url(#tkmShieldGrad)" />
+              <!-- Right Outer Shield Pillar / M Right Stem -->
+              <polygon points="174,88 202,60 202,168 122,248 122,216 174,164" fill="url(#tkmShieldGrad)" />
+              <!-- Inner Accent Bevel Highlight -->
+              <polygon points="10,10 210,10 202,18 18,18" fill="url(#tkmEdgeHighlight)" />
+            </svg>
+          </div>
+
+          <div class="lockup-divider"></div>
+
+          <!-- Exact Brand Wordmark (English + Malayalam) -->
+          <div class="wordmark-stack">
+            <div class="wordmark-en">TKM LELAM</div>
+            <div class="wordmark-ml">
+              <span class="latin-prefix">TKM</span>
+              <span>ലേലം</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="plate-energy-bar">
+          <div class="plate-energy-runner"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="vignette"></div>
+  </div>
+
+  <script>
+    /* 1. Responsive 1920x1080 Broadcast Stage Scaling */
+    const stage = document.getElementById('stage');
+    function fitStage() {
+      const scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+      stage.style.transform = `scale(${scale})`;
+    }
+    window.addEventListener('resize', fitStage);
+    fitStage();
+
+    /* 2. Mathematically Seamless 12.00s Particle Loop */
+    const canvas = document.getElementById('particles');
+    const ctx = canvas.getContext('2d');
+    const LOOP_MS = 12000;
+    const TWO_PI = Math.PI * 2;
+
+    // Deterministic pseudo-random generator for clean, consistent composition
+    function seededRandom(seed) {
+      let x = Math.sin(seed++) * 10000;
+      return x - Math.floor(x);
+    }
+
+    const particleCount = 58;
+    const particles = Array.from({ length: particleCount }, (_, i) => {
+      const r1 = seededRandom(i * 11 + 1);
+      const r2 = seededRandom(i * 17 + 3);
+      const r3 = seededRandom(i * 23 + 7);
+      const r4 = seededRandom(i * 31 + 13);
+      const r5 = seededRandom(i * 41 + 19);
+
+      return {
+        baseX: r1 * 1920,
+        baseY: r2 * 1080,
+        radiusX: 25 + r3 * 85,
+        radiusY: 18 + r4 * 60,
+        size: 1.4 + r5 * 3.4,
+        phase: r1 * TWO_PI,
+        freqX: 1, // Integer frequencies guarantee exact match at t=0 and t=12s
+        freqY: r3 > 0.5 ? 2 : 1,
+        alphaBase: 0.15 + r4 * 0.45,
+        color: r5 > 0.65 ? '209, 196, 255' : (r5 > 0.3 ? '167, 139, 250' : '108, 77, 255')
+      };
+    });
+
+    function renderParticles(now) {
+      ctx.clearRect(0, 0, 1920, 1080);
+
+      // Normalized phase [0, 1) strictly locked to 12,000ms loop
+      const progress = (now % LOOP_MS) / LOOP_MS;
+      const theta = progress * TWO_PI;
+
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        const x = p.baseX + Math.cos(theta * p.freqX + p.phase) * p.radiusX;
+        const y = p.baseY + Math.sin(theta * p.freqY + p.phase) * p.radiusY;
+        const twinkle = 0.55 + 0.45 * Math.sin(theta * 2 + p.phase);
+        const alpha = p.alphaBase * twinkle;
+
+        // Soft broadcast bokeh glow
+        const grad = ctx.createRadialGradient(x, y, 0, x, y, p.size * 4.5);
+        grad.addColorStop(0, `rgba(${p.color}, ${alpha})`);
+        grad.addColorStop(0.4, `rgba(${p.color}, ${alpha * 0.35})`);
+        grad.addColorStop(1, `rgba(${p.color}, 0)`);
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(x, y, p.size * 4.5, 0, TWO_PI);
+        ctx.fill();
+      }
+
+      requestAnimationFrame(renderParticles);
+    }
+
+    requestAnimationFrame(renderParticles);
+  </script>
+</body>
+</html>
