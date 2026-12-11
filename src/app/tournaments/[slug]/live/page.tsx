@@ -1,7 +1,5 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
-import { SiteHeaderServer } from '@/components/layout/SiteHeaderServer';
-import { SiteFooter } from '@/components/layout/SiteFooter';
 import { createSupabasePublicClient } from '@/lib/supabase/public';
 import { PublicLiveViewer, type PublicTeamSummary } from '@/components/auction/PublicLiveViewer';
 import type { LotWithPlayer } from '@/components/auction/AuctioneerConsole';
@@ -18,11 +16,13 @@ async function LiveViewerLoader({
   const supabase = createSupabasePublicClient();
   if (!supabase) {
     return (
-      <EmptyState
-        title="Live Auction Feed Ready"
-        description="Configure Supabase environment variables to connect this live auction room to PostgreSQL and Supabase Realtime."
-        action={<Link href="/tournaments"><Button variant="secondary">Browse Tournaments</Button></Link>}
-      />
+      <div className="flex min-h-dvh items-center justify-center p-6">
+        <EmptyState
+          title="Live Auction Feed Ready"
+          description="Configure Supabase environment variables to connect this live auction room to PostgreSQL and Supabase Realtime."
+          action={<Link href="/tournaments"><Button variant="secondary">Browse Tournaments</Button></Link>}
+        />
+      </div>
     );
   }
 
@@ -34,11 +34,13 @@ async function LiveViewerLoader({
 
   if (!tournament || tournament.publication_status !== 'published' || tournament.status === 'suspended') {
     return (
-      <EmptyState
-        title="Public Broadcast Unavailable"
-        description="This tournament is not currently published or has been suspended."
-        action={<Link href="/tournaments"><Button variant="secondary">View Published Tournaments</Button></Link>}
-      />
+      <div className="flex min-h-dvh items-center justify-center p-6">
+        <EmptyState
+          title="Public Broadcast Unavailable"
+          description="This tournament is not currently published or has been suspended."
+          action={<Link href="/tournaments"><Button variant="secondary">View Published Tournaments</Button></Link>}
+        />
+      </div>
     );
   }
 
@@ -92,14 +94,10 @@ export default function PublicLiveAuctionPage({
   params: Promise<{ slug: string }>;
 }) {
   return (
-    <div className="flex min-h-screen flex-col bg-[#0A0A0F]">
-      <SiteHeaderServer />
-      <main id="main-content" className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
-        <Suspense fallback={<Skeleton className="h-[540px] w-full" />}>
-          <LiveViewerLoader params={params} />
-        </Suspense>
-      </main>
-      <SiteFooter />
-    </div>
+    <main id="main-content" className="min-h-dvh lg:h-dvh lg:overflow-hidden bg-[#0A0A0F] text-[#F5F5F7]">
+      <Suspense fallback={<Skeleton className="h-dvh w-full rounded-none" />}>
+        <LiveViewerLoader params={params} />
+      </Suspense>
+    </main>
   );
 }

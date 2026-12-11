@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Radio,
@@ -8,11 +9,13 @@ import {
   Gavel,
   Maximize2,
   Minimize2,
-  Calendar,
   Volume2,
   VolumeX,
   SlidersHorizontal,
   Megaphone,
+  ArrowLeft,
+  MapPin,
+  PauseCircle,
 } from 'lucide-react';
 import type { AuctionRow, BidRow, PurchaseRow } from '@/types/database';
 import type { LotWithPlayer } from '@/components/auction/AuctioneerConsole';
@@ -21,11 +24,12 @@ import { AuctionCountdown } from '@/components/auction/AuctionCountdown';
 import { AuctionLivePopup, type LivePopupNotice } from '@/components/auction/AuctionLivePopup';
 import { playAuctionTone } from '@/lib/utils/auction-sound';
 import { PlayerCard } from '@/components/cards/PlayerCard';
-import { PitchGeometryBackdrop } from '@/components/brand/Patterns';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
+import { TkmLelamLogo } from '@/components/brand/TkmLelamLogo';
+import { EquipoKromiumLogo } from '@/components/brand/EquipoKromiumLogo';
+import { PitchGeometryBackdrop, DynamicChevronBackdrop } from '@/components/brand/Patterns';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/States';
-import { formatCurrencyINR } from '@/lib/utils';
+import { cn, formatCurrencyINR } from '@/lib/utils';
 import { auctionOutcomeBanner } from '@/brand/motion';
 
 export interface PublicTeamSummary {
@@ -69,7 +73,7 @@ export function PublicLiveViewer({
   const [clockOffsetMs, setClockOffsetMs] = React.useState(0);
   const [stageFocusMode, setStageFocusMode] = React.useState(false);
   const [showBidStream, setShowBidStream] = React.useState(true);
-  const [showRecentResults, setShowRecentResults] = React.useState(true);
+  const [showBottomTicker, setShowBottomTicker] = React.useState(true);
   const [soundEnabled, setSoundEnabled] = React.useState(true);
   const [showOptionsBar, setShowOptionsBar] = React.useState(false);
   const [stageTicker, setStageTicker] = React.useState('');
@@ -104,7 +108,7 @@ export function PublicLiveViewer({
         await document.exitFullscreen();
       }
     } catch {
-      // Fullscreen may be blocked in embedded previews; ignore gracefully
+      // Fullscreen may be blocked in embedded previews
     }
   };
 
@@ -121,7 +125,11 @@ export function PublicLiveViewer({
     if (json.auction) {
       const nextA = json.auction as AuctionRow;
       const sig = `${nextA.current_highest_bid}:${nextA.current_highest_team_id ?? ''}`;
-      if (nextA.current_highest_bid > 0 && nextA.current_highest_team_id && sig !== lastBidSignatureRef.current) {
+      if (
+        nextA.current_highest_bid > 0 &&
+        nextA.current_highest_team_id &&
+        sig !== lastBidSignatureRef.current
+      ) {
         const prevEnds = lastCountdownRef.current ? Date.parse(lastCountdownRef.current) : 0;
         const nextEnds = nextA.countdown_ends_at ? Date.parse(nextA.countdown_ends_at) : 0;
         const extended = prevEnds > 0 && nextEnds > prevEnds + 1500;
@@ -154,7 +162,7 @@ export function PublicLiveViewer({
       if (ev.type === 'SOLD' || ev.type === 'UNSOLD') {
         if (soundEnabled) playAuctionTone(ev.type === 'SOLD' ? 'sold' : 'unsold');
         setAnnouncement(ev);
-        setTimeout(() => setAnnouncement(null), 4000);
+        setTimeout(() => setAnnouncement(null), 4200);
         return;
       }
 
@@ -175,7 +183,8 @@ export function PublicLiveViewer({
         const sig = `${ev.price}:${ev.teamId}`;
         const prevEnds = lastCountdownRef.current ? Date.parse(lastCountdownRef.current) : 0;
         const nextEnds = ev.countdownEndsAt ? Date.parse(ev.countdownEndsAt) : 0;
-        const extended = Boolean(ev.bidExtended) || (prevEnds > 0 && nextEnds > prevEnds + 1500);
+        const extended =
+          Boolean(ev.bidExtended) || (prevEnds > 0 && nextEnds > prevEnds + 1500);
         lastBidSignatureRef.current = sig;
         if (ev.countdownEndsAt) lastCountdownRef.current = ev.countdownEndsAt;
 
@@ -241,135 +250,181 @@ export function PublicLiveViewer({
   const currentLot = lots.find((l) => l.id === auction?.current_auction_player_id) ?? null;
   const currentPlayer = currentLot?.players ?? null;
   const highestTeam = teams.find((t) => t.id === auction?.current_highest_team_id) ?? null;
-  const recentSold = purchases.slice(0, 6);
+  const lotBids = currentLot
+    ? bids.filter((b) => b.auction_player_id === currentLot.id)
+    : [];
+  const resolvedCount = lots.filter((l) => l.status === 'sold' || l.status === 'unsold').length;
 
   return (
-    <div className="space-y-8">
+    <div className="relative flex min-h-dvh lg:h-dvh w-full flex-col overflow-x-hidden lg:overflow-hidden bg-[#0A0A0F]">
+      {/* Subtle Brand Architectural Backdrops */}
+      <PitchGeometryBackdrop className="pointer-events-none absolute inset-0 h-full w-full opacity-20" />
+      <DynamicChevronBackdrop className="pointer-events-none absolute inset-x-0 bottom-0 h-64 w-full opacity-15" />
+
+      {/* Live Bid / Extension / Stage Notice Popup */}
       <AuctionLivePopup notice={popupNotice} />
 
-      {/* Custom Pre-Auction / Stage Ticker Banner */}
-      {stageTicker && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-[#6C4DFF]/50 bg-[#6C4DFF]/15 px-5 py-3 text-sm font-semibold text-[#F5F5F7]">
-          <div className="flex items-center gap-2.5">
-            <Megaphone className="h-4 w-4 text-[#A78BFA] shrink-0" />
-            <span>{stageTicker}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setStageTicker('')}
-            className="text-xs text-[#9292A3] hover:text-[#F5F5F7] cursor-pointer"
-          >
-            Clear
-          </button>
-        </div>
-      )}
+      {/* =================================================================== */}
+      {/* ZONE A — COMPACT BROADCAST HEADER (~58px)                           */}
+      {/* =================================================================== */}
+      <header className="relative z-20 shrink-0 border-b border-[#292936] bg-[#12121A]/95 backdrop-blur-md">
+        <div className="mx-auto flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
+          {/* Brand + Tournament Identity */}
+          <div className="flex items-center gap-4 min-w-0">
+            <Link
+              href={`/tournaments/${tournament.slug}`}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#292936] bg-[#0A0A0F] px-2.5 py-1.5 text-[11px] font-semibold text-[#9292A3] hover:text-[#F5F5F7] hover:border-[#6C4DFF]"
+              title="Exit Live Broadcast"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Exit</span>
+            </Link>
 
-      {/* Projector-Ready Live Broadcast Banner */}
-      <section className="relative overflow-hidden rounded-2xl border border-[#292936] bg-[#12121A] p-6 sm:p-8">
-        <PitchGeometryBackdrop className="absolute inset-0 h-full w-full opacity-40" />
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Badge variant={auction?.status === 'live' ? 'live' : 'purple'}>
-                {auction?.status === 'live' ? 'LIVE AUCTION' : auction?.status ?? 'SCHEDULED'}
-              </Badge>
-              <span className="inline-flex items-center gap-1.5 text-xs text-[#9292A3]">
-                <Radio className={connected ? 'h-3.5 w-3.5 text-[#27C98A]' : 'h-3.5 w-3.5 text-[#9292A3]'} />
-                {connected ? 'Realtime Feed Active' : 'Connecting...'}
-              </span>
-            </div>
-            <h1 className="text-2xl font-bold tracking-tight text-[#F5F5F7] sm:text-4xl">
-              {tournament.name} · {tournament.season}
-            </h1>
-            <p className="text-xs text-[#9292A3] sm:text-sm">
-              {tournament.venue ?? 'TKM College of Engineering'}
-              {tournament.auction_date && (
-                <span className="ml-2 inline-flex items-center gap-1 text-[#A78BFA]">
-                  · <Calendar className="h-3.5 w-3.5" /> {new Date(tournament.auction_date).toLocaleString()}
-                </span>
+            <TkmLelamLogo variant="monogram" size="sm" />
+
+            <div className="hidden sm:block h-5 w-px bg-[#292936]" />
+
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h1 className="truncate text-sm font-bold tracking-tight text-[#F5F5F7] sm:text-base">
+                  {tournament.name} · {tournament.season}
+                </h1>
+              </div>
+              {tournament.venue && (
+                <p className="hidden md:flex items-center gap-1 truncate text-[11px] text-[#9292A3]">
+                  <MapPin className="h-3 w-3 text-[#A78BFA]" />
+                  {tournament.venue}
+                </p>
               )}
-              {' '}· <span className="font-malayalam text-[#D1C4FF]">കളി തുടങ്ങട്ടെ.</span>
-            </p>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          {/* Center Status & Lot Counter */}
+          <div className="flex items-center gap-2.5">
+            <Badge
+              variant={
+                auction?.status === 'live'
+                  ? 'live'
+                  : auction?.status === 'paused'
+                    ? 'warning'
+                    : auction?.status === 'completed'
+                      ? 'success'
+                      : 'purple'
+              }
+            >
+              {auction?.status === 'live'
+                ? 'LIVE AUCTION'
+                : auction?.status === 'paused'
+                  ? 'PAUSED'
+                  : auction?.status === 'completed'
+                    ? 'COMPLETED'
+                    : 'SCHEDULED'}
+            </Badge>
+
+            {currentLot && (
+              <span className="rounded-md border border-[#292936] bg-[#0A0A0F] px-2.5 py-1 text-[11px] font-bold tabular-nums text-[#D1C4FF]">
+                LOT #{currentLot.lot_order} / {lots.length}
+              </span>
+            )}
+
+            <span className="hidden xl:inline-flex items-center gap-1.5 text-[11px] font-medium text-[#9292A3]">
+              <Radio
+                className={
+                  connected ? 'h-3.5 w-3.5 text-[#27C98A]' : 'h-3.5 w-3.5 text-[#F2B84B]'
+                }
+              />
+              {connected ? 'Realtime Feed' : 'Syncing'}
+            </span>
+          </div>
+
+          {/* Right Broadcast Controls */}
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setShowOptionsBar((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#292936] bg-[#0A0A0F] px-3 py-2 text-xs font-semibold text-[#D1C4FF] hover:border-[#6C4DFF] cursor-pointer"
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer',
+                showOptionsBar
+                  ? 'border-[#6C4DFF] bg-[#6C4DFF]/20 text-[#D1C4FF]'
+                  : 'border-[#292936] bg-[#0A0A0F] text-[#9292A3] hover:text-[#F5F5F7]'
+              )}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
-              Screen Options
+              <span className="hidden md:inline">Options</span>
             </button>
+
             <button
               type="button"
               onClick={() => setSoundEnabled((s) => !s)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#292936] bg-[#0A0A0F] px-3 py-2 text-xs font-semibold text-[#D1C4FF] hover:border-[#6C4DFF] cursor-pointer"
-              aria-label="Toggle live audio chimes"
+              className="inline-flex items-center justify-center rounded-lg border border-[#292936] bg-[#0A0A0F] p-1.5 text-[#D1C4FF] hover:border-[#6C4DFF] cursor-pointer"
+              aria-label="Toggle sound chimes"
             >
-              {soundEnabled ? <Volume2 className="h-3.5 w-3.5 text-[#27C98A]" /> : <VolumeX className="h-3.5 w-3.5 text-[#9292A3]" />}
+              {soundEnabled ? (
+                <Volume2 className="h-4 w-4 text-[#27C98A]" />
+              ) : (
+                <VolumeX className="h-4 w-4 text-[#9292A3]" />
+              )}
             </button>
+
             <button
               type="button"
               onClick={toggleProjectorMode}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#292936] bg-[#0A0A0F] px-3.5 py-2.5 text-xs font-semibold text-[#D1C4FF] hover:border-[#6C4DFF] cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#6C4DFF]/50 bg-[#6C4DFF]/15 px-3 py-1.5 text-xs font-semibold text-[#F5F5F7] hover:bg-[#6C4DFF]/25 cursor-pointer"
             >
               {isFullscreen ? (
                 <>
-                  <Minimize2 className="h-4 w-4" /> Exit Projector
+                  <Minimize2 className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Exit Fullscreen</span>
                 </>
               ) : (
                 <>
-                  <Maximize2 className="h-4 w-4" /> Projector Fullscreen
+                  <Maximize2 className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Presentation</span>
                 </>
               )}
             </button>
-            <AuctionCountdown
-              countdownEndsAt={auction?.countdown_ends_at ?? null}
-              pausedRemainingSeconds={auction?.paused_remaining_seconds ?? null}
-              status={auction?.status ?? 'not_started'}
-              clockOffsetMs={clockOffsetMs}
-              className="text-2xl sm:text-3xl px-5 py-3"
-            />
           </div>
         </div>
 
-        {/* Live Screen Customization Bar */}
+        {/* Collapsible Broadcast Options Bar */}
         {showOptionsBar && (
-          <div className="relative z-10 mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#292936]/80 pt-4 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#292936] bg-[#0A0A0F] px-4 py-2.5 text-xs sm:px-6 lg:px-8">
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => setStageFocusMode((v) => !v)}
-                className={
+                className={cn(
+                  'rounded-md border px-2.5 py-1 font-semibold cursor-pointer',
                   stageFocusMode
-                    ? 'rounded-lg border border-[#6C4DFF] bg-[#6C4DFF]/20 px-3 py-1.5 font-semibold text-[#D1C4FF] cursor-pointer'
-                    : 'rounded-lg border border-[#292936] bg-[#0A0A0F] px-3 py-1.5 text-[#9292A3] cursor-pointer'
-                }
+                    ? 'border-[#6C4DFF] bg-[#6C4DFF]/20 text-[#D1C4FF]'
+                    : 'border-[#292936] bg-[#12121A] text-[#9292A3]'
+                )}
               >
-                {stageFocusMode ? 'Stage Focus: ON' : 'Stage Focus Mode'}
+                Stage Focus: {stageFocusMode ? 'ON' : 'OFF'}
               </button>
               <button
                 type="button"
                 onClick={() => setShowBidStream((v) => !v)}
-                className={
+                className={cn(
+                  'rounded-md border px-2.5 py-1 font-semibold cursor-pointer',
                   showBidStream
-                    ? 'rounded-lg border border-[#27C98A]/50 bg-[#27C98A]/10 px-3 py-1.5 font-semibold text-[#27C98A] cursor-pointer'
-                    : 'rounded-lg border border-[#292936] bg-[#0A0A0F] px-3 py-1.5 text-[#9292A3] cursor-pointer'
-                }
+                    ? 'border-[#27C98A]/50 bg-[#27C98A]/10 text-[#27C98A]'
+                    : 'border-[#292936] bg-[#12121A] text-[#9292A3]'
+                )}
               >
-                Bid Stream {showBidStream ? 'ON' : 'OFF'}
+                Bid Feed: {showBidStream ? 'ON' : 'OFF'}
               </button>
               <button
                 type="button"
-                onClick={() => setShowRecentResults((v) => !v)}
-                className={
-                  showRecentResults
-                    ? 'rounded-lg border border-[#27C98A]/50 bg-[#27C98A]/10 px-3 py-1.5 font-semibold text-[#27C98A] cursor-pointer'
-                    : 'rounded-lg border border-[#292936] bg-[#0A0A0F] px-3 py-1.5 text-[#9292A3] cursor-pointer'
-                }
+                onClick={() => setShowBottomTicker((v) => !v)}
+                className={cn(
+                  'rounded-md border px-2.5 py-1 font-semibold cursor-pointer',
+                  showBottomTicker
+                    ? 'border-[#27C98A]/50 bg-[#27C98A]/10 text-[#27C98A]'
+                    : 'border-[#292936] bg-[#12121A] text-[#9292A3]'
+                )}
               >
-                Squads & Results {showRecentResults ? 'ON' : 'OFF'}
+                Bottom Ticker: {showBottomTicker ? 'ON' : 'OFF'}
               </button>
             </div>
 
@@ -378,15 +433,34 @@ export function PublicLiveViewer({
                 type="text"
                 value={stageTicker}
                 onChange={(e) => setStageTicker(e.target.value)}
-                placeholder="Type an on-screen banner (e.g. Auction starts at 5 PM)"
-                className="w-full rounded-lg border border-[#292936] bg-[#0A0A0F] px-3 py-1.5 text-xs text-[#F5F5F7] placeholder:text-[#6B6B7D]"
+                placeholder="Type pre-auction or stage notice banner..."
+                className="w-full rounded-md border border-[#292936] bg-[#12121A] px-2.5 py-1 text-xs text-[#F5F5F7] placeholder:text-[#6B6B7D]"
               />
+              {stageTicker && (
+                <button
+                  type="button"
+                  onClick={() => setStageTicker('')}
+                  className="text-[11px] text-[#9292A3] hover:text-[#F5F5F7] cursor-pointer"
+                >
+                  Clear
+                </button>
+              )}
             </div>
           </div>
         )}
-      </section>
+      </header>
 
-      {/* SOLD / UNSOLD Announcement Banner */}
+      {/* Optional Custom Pre-Auction / Stage Announcement Ribbon */}
+      {stageTicker && (
+        <div className="relative z-20 shrink-0 border-b border-[#6C4DFF]/40 bg-[#6C4DFF]/15 px-6 py-2 text-center text-xs sm:text-sm font-semibold text-[#F5F5F7]">
+          <span className="inline-flex items-center gap-2">
+            <Megaphone className="h-4 w-4 text-[#A78BFA]" />
+            {stageTicker}
+          </span>
+        </div>
+      )}
+
+      {/* Dramatic SOLD / UNSOLD Broadcast Overlay */}
       <AnimatePresence>
         {announcement && (
           <motion.div
@@ -394,186 +468,316 @@ export function PublicLiveViewer({
             initial="hidden"
             animate="visible"
             exit="exit"
-            className={
-              announcement.type === 'SOLD'
-                ? 'rounded-2xl border-2 border-[#27C98A] bg-[#27C98A]/15 p-6 text-center shadow-[0_0_40px_rgba(39,201,138,0.2)]'
-                : 'rounded-2xl border-2 border-[#F06464] bg-[#F06464]/15 p-6 text-center'
-            }
+            className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-[#0A0A0F]/80 backdrop-blur-sm p-6"
           >
-            <p className="text-xs font-bold uppercase tracking-[0.24em] text-[#D1C4FF]">
-              {announcement.type === 'SOLD' ? 'SOLD · OFFICIAL HAMMER' : 'UNSOLD'}
-            </p>
-            <p className="mt-2 text-2xl font-extrabold text-[#F5F5F7] sm:text-3xl">
-              {announcement.playerName}
-              {announcement.type === 'SOLD' && announcement.teamName
-                ? ` → ${announcement.teamName} (${formatCurrencyINR(announcement.price)})`
-                : ''}
-            </p>
+            <div
+              className={cn(
+                'w-full max-w-2xl rounded-2xl border-2 px-8 py-10 text-center shadow-2xl',
+                announcement.type === 'SOLD'
+                  ? 'border-[#27C98A] bg-[#12121A]'
+                  : 'border-[#F06464] bg-[#12121A]'
+              )}
+            >
+              <p
+                className={cn(
+                  'text-sm font-extrabold uppercase tracking-[0.28em]',
+                  announcement.type === 'SOLD' ? 'text-[#27C98A]' : 'text-[#F06464]'
+                )}
+              >
+                {announcement.type === 'SOLD'
+                  ? 'SOLD · കളി തുടങ്ങട്ടെ'
+                  : 'UNSOLD · RETURNED TO POOL'}
+              </p>
+              <h2 className="mt-3 text-4xl font-extrabold tracking-tight text-[#F5F5F7] sm:text-5xl">
+                {announcement.playerName}
+              </h2>
+              {announcement.type === 'SOLD' && announcement.teamName && (
+                <p className="mt-4 text-2xl font-bold text-[#D1C4FF] sm:text-3xl">
+                  {announcement.teamName} ·{' '}
+                  <span className="tabular-nums text-[#27C98A]">
+                    {formatCurrencyINR(announcement.price)}
+                  </span>
+                </p>
+              )}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Center Stage */}
-      {currentLot && currentPlayer ? (
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
-          <div className="lg:col-span-4 flex justify-center">
-            <PlayerCard
-              size="lg"
-              theme="classic_purple"
-              interactive={false}
-              player={{
-                id: currentPlayer.id,
-                fullName: currentPlayer.full_name,
-                department: currentPlayer.department,
-                academicYear: currentPlayer.academic_year,
-                jerseyNumber: currentPlayer.jersey_number,
-                position: currentPlayer.position,
-                basePrice: currentLot.starting_price,
-                photoUrl: currentPlayer.photo_cutout_url || currentPlayer.photo_original_url,
-                stats: currentPlayer.stats,
-                tournamentName: tournament.name,
-                status: 'live',
-              }}
-            />
-          </div>
+      {/* =================================================================== */}
+      {/* ZONES B & C — MAIN SINGLE-SCREEN BROADCAST ARENA                     */}
+      {/* =================================================================== */}
+      <div className="relative z-10 mx-auto flex w-full max-w-[1720px] flex-1 min-h-0 flex-col justify-center px-4 py-4 sm:px-6 lg:px-10 lg:py-5">
+        {currentLot && currentPlayer ? (
+          <div className="grid h-full min-h-0 grid-cols-1 items-center gap-6 lg:grid-cols-12 lg:gap-10">
+            {/* ZONE B — PLAYER SHOWCASE (5 Columns) */}
+            <section
+              aria-label="Current Player Showcase"
+              className="flex h-full min-h-0 flex-col items-center justify-center lg:col-span-5"
+            >
+              <div className="relative flex flex-col items-center justify-center">
+                {/* Controlled radial stadium spotlight behind collectible card */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -inset-6 rounded-full opacity-55"
+                  style={{
+                    background:
+                      'radial-gradient(circle, rgba(108,77,255,0.22) 0%, rgba(10,10,15,0) 70%)',
+                  }}
+                />
 
-          <div className="lg:col-span-8 space-y-6">
-            <Card elevated>
-              <CardContent className="p-6 sm:p-8 space-y-6">
-                <div>
-                  <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[#A78BFA]">
-                    Lot #{currentLot.lot_order} · Current Valuation
+                <motion.div
+                  key={currentPlayer.id}
+                  initial={{ opacity: 0, scale: 0.96, y: 10 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+                  className="relative z-10 w-[260px] sm:w-[300px] lg:w-[min(360px,42vh)]"
+                >
+                  <PlayerCard
+                    size="studio"
+                    theme="tournament_edition"
+                    interactive={false}
+                    player={{
+                      id: currentPlayer.id,
+                      fullName: currentPlayer.full_name,
+                      department: currentPlayer.department,
+                      academicYear: currentPlayer.academic_year,
+                      jerseyNumber: currentPlayer.jersey_number,
+                      position: currentPlayer.position,
+                      basePrice: currentLot.starting_price,
+                      photoUrl:
+                        currentPlayer.photo_cutout_url || currentPlayer.photo_original_url,
+                      stats: currentPlayer.stats,
+                      tournamentName: tournament.name,
+                      status: 'live',
+                    }}
+                  />
+                </motion.div>
+
+                {/* Crisp Metadata Strip below card */}
+                <div className="relative z-10 mt-3 flex flex-wrap items-center justify-center gap-2 text-xs">
+                  <span className="rounded-md border border-[#292936] bg-[#12121A] px-2.5 py-1 font-bold text-[#F5F5F7]">
+                    {currentPlayer.position} · #{currentPlayer.jersey_number}
                   </span>
-                  <p className="mt-2 text-5xl font-extrabold tabular-nums tracking-tight text-[#F5F5F7] sm:text-6xl">
+                  <span className="rounded-md border border-[#292936] bg-[#12121A] px-2.5 py-1 font-medium text-[#D1C4FF]">
+                    {currentPlayer.department} · {currentPlayer.academic_year}
+                  </span>
+                  <span className="rounded-md border border-[#292936] bg-[#12121A] px-2.5 py-1 font-bold tabular-nums text-[#9292A3]">
+                    BASE {formatCurrencyINR(currentLot.starting_price)}
+                  </span>
+                </div>
+              </div>
+            </section>
+
+            {/* ZONE C — LIVE BIDDING ARENA (7 Columns) */}
+            <section
+              aria-label="Live Bidding Arena"
+              className="flex h-full min-h-0 flex-col justify-center gap-4 lg:col-span-7 lg:gap-5"
+            >
+              {/* 1. Valuation + Countdown Split */}
+              <div className="grid grid-cols-1 gap-4 rounded-2xl border border-[#292936] bg-[#12121A]/95 p-5 sm:grid-cols-12 sm:items-center sm:p-6">
+                <div className="sm:col-span-7">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold uppercase tracking-[0.16em] text-[#A78BFA]">
+                      {auction?.current_highest_team_id
+                        ? 'Current Highest Bid'
+                        : 'Opening Base Price'}
+                    </span>
+                    {auction?.status === 'paused' && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#F2B84B]/15 px-2 py-0.5 text-[10px] font-bold text-[#F2B84B]">
+                        <PauseCircle className="h-3 w-3" /> PAUSED
+                      </span>
+                    )}
+                  </div>
+                  <motion.p
+                    key={auction?.current_highest_bid ?? currentLot.starting_price}
+                    initial={{ opacity: 0.7, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.18 }}
+                    className="mt-1 font-extrabold tabular-nums tracking-tight text-[#F5F5F7] text-4xl sm:text-5xl xl:text-6xl"
+                  >
                     {auction && auction.current_highest_bid > 0
                       ? formatCurrencyINR(auction.current_highest_bid)
                       : formatCurrencyINR(currentLot.starting_price)}
-                  </p>
+                  </motion.p>
                 </div>
 
-                <div className="rounded-xl border border-[#292936] bg-[#0A0A0F] p-5 flex items-center justify-between">
-                  {highestTeam ? (
-                    <div className="flex items-center gap-4">
+                <div className="flex flex-col items-start sm:items-end sm:col-span-5">
+                  <span className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#9292A3]">
+                    Lot Countdown
+                  </span>
+                  <AuctionCountdown
+                    countdownEndsAt={auction?.countdown_ends_at ?? null}
+                    pausedRemainingSeconds={auction?.paused_remaining_seconds ?? null}
+                    status={auction?.status ?? 'not_started'}
+                    clockOffsetMs={clockOffsetMs}
+                    className="px-5 py-3 text-3xl sm:text-4xl"
+                  />
+                </div>
+              </div>
+
+              {/* 2. Highest Bidding Team Banner */}
+              <motion.div
+                key={highestTeam?.id ?? 'awaiting'}
+                initial={{ opacity: 0.8, scale: 0.99 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.2 }}
+                className="relative overflow-hidden rounded-2xl border border-[#292936] bg-[#12121A]/95 p-5"
+              >
+                {highestTeam && (
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-y-0 left-0 w-1.5"
+                    style={{ backgroundColor: highestTeam.primary_color }}
+                  />
+                )}
+                {highestTeam ? (
+                  <div className="flex items-center justify-between gap-4 pl-2">
+                    <div className="flex items-center gap-4 min-w-0">
                       <div
-                        className="flex h-12 w-12 items-center justify-center rounded-xl text-sm font-bold text-white"
+                        className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-white/15 text-base font-extrabold text-white shadow"
                         style={{ backgroundColor: highestTeam.primary_color }}
                       >
                         {highestTeam.short_code}
                       </div>
-                      <div>
-                        <p className="text-xs font-semibold uppercase tracking-wider text-[#27C98A]">
+                      <div className="min-w-0">
+                        <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#27C98A]">
                           Highest Bidding Team
-                        </p>
-                        <p className="text-xl font-bold text-[#F5F5F7]">{highestTeam.name}</p>
+                        </span>
+                        <h2 className="truncate text-2xl font-extrabold tracking-tight text-[#F5F5F7] sm:text-3xl">
+                          {highestTeam.name}
+                        </h2>
                       </div>
                     </div>
-                  ) : (
-                    <div className="flex items-center gap-3 text-sm text-[#9292A3]">
-                      <Gavel className="h-5 w-5 text-[#A78BFA]" />
-                      Bidding open at base price {formatCurrencyINR(currentLot.starting_price)}
+                    <div className="hidden sm:block text-right">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-[#9292A3]">
+                        Leading Bid
+                      </span>
+                      <p className="text-lg font-extrabold tabular-nums text-[#27C98A]">
+                        {formatCurrencyINR(auction?.current_highest_bid ?? 0)}
+                      </p>
                     </div>
-                  )}
-                </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-3 text-sm text-[#9292A3] sm:text-base">
+                    <Gavel className="h-5 w-5 text-[#A78BFA]" />
+                    Bidding open at base price {formatCurrencyINR(currentLot.starting_price)} — awaiting first bid
+                  </div>
+                )}
+              </motion.div>
 
-                {showBidStream && !stageFocusMode && (
-                  <div className="space-y-2">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-[#D1C4FF]">
-                      Live Bid Stream
+              {/* 3. Live Bid Stream (Bounded Internal Scroll Only) */}
+              {showBidStream && !stageFocusMode && (
+                <div className="flex min-h-0 flex-1 flex-col rounded-2xl border border-[#292936] bg-[#12121A]/90 overflow-hidden">
+                  <div className="flex items-center justify-between border-b border-[#292936] px-5 py-2.5">
+                    <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-[#D1C4FF]">
+                      Live Bid Activity ({lotBids.length})
                     </h3>
-                    <div className="divide-y divide-[#292936]/70 rounded-xl border border-[#292936] bg-[#0A0A0F]/70">
-                      {bids
-                        .filter((b) => b.auction_player_id === currentLot.id)
-                        .slice(0, 6)
-                        .map((b, i) => {
-                          const t = teams.find((x) => x.id === b.team_id);
-                          return (
-                            <div key={b.id} className="flex items-center justify-between px-4 py-2.5 text-sm">
-                              <span className="font-medium text-[#F5F5F7]">
-                                {i === 0 ? '★ ' : ''}
+                    <span className="text-[11px] text-[#9292A3]">
+                      {resolvedCount}/{lots.length} Lots Resolved
+                    </span>
+                  </div>
+                  <div className="flex-1 overflow-y-auto divide-y divide-[#292936]/60 px-2">
+                    {lotBids.length === 0 ? (
+                      <p className="px-3 py-5 text-center text-xs text-[#9292A3]">
+                        No bids placed for this player yet.
+                      </p>
+                    ) : (
+                      lotBids.slice(0, 7).map((b, i) => {
+                        const t = teams.find((x) => x.id === b.team_id);
+                        return (
+                          <div
+                            key={b.id}
+                            className={cn(
+                              'flex items-center justify-between rounded-lg px-3 py-2 text-sm',
+                              i === 0 && 'bg-[#6C4DFF]/10'
+                            )}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span
+                                className="h-2.5 w-2.5 shrink-0 rounded-full"
+                                style={{ backgroundColor: t?.primary_color || '#6C4DFF' }}
+                              />
+                              <span className="truncate font-semibold text-[#F5F5F7]">
                                 {t?.name ?? 'Team'}
                               </span>
+                              {i === 0 && (
+                                <Badge variant="success" className="text-[9px] px-1.5 py-0">
+                                  LEADING
+                                </Badge>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-3 shrink-0">
                               <span className="font-bold tabular-nums text-[#27C98A]">
                                 {formatCurrencyINR(b.amount)}
                               </span>
+                              <span className="hidden sm:inline text-[11px] text-[#6B6B7D]">
+                                {new Date(b.created_at).toLocaleTimeString()}
+                              </span>
                             </div>
-                          );
-                        })}
-                      {bids.filter((b) => b.auction_player_id === currentLot.id).length === 0 && (
-                        <p className="px-4 py-3 text-xs text-[#9292A3]">Awaiting first bid...</p>
-                      )}
-                    </div>
+                          </div>
+                        );
+                      })
+                    )}
                   </div>
-                )}
-              </CardContent>
-            </Card>
+                </div>
+              )}
+            </section>
           </div>
-        </div>
-      ) : (
-        <EmptyState
-          icon={<Trophy className="h-5 w-5" />}
-          title={auction?.status === 'completed' ? 'Auction Completed' : 'Auction Stage Ready'}
-          description="Published lots and live hammer results update automatically in real time."
-        />
-      )}
+        ) : (
+          <EmptyState
+            icon={<Trophy className="h-6 w-6" />}
+            title={
+              auction?.status === 'completed'
+                ? 'Auction Completed'
+                : 'Auction Broadcast Stage Ready'
+            }
+            description="When the Auctioneer presents the next player, their trading card, live valuation, and countdown appear here automatically."
+          />
+        )}
+      </div>
 
-      {/* Published Results & Teams */}
-      {showRecentResults && !stageFocusMode && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Recent Confirmed Signings</CardTitle>
-          </CardHeader>
-          <CardContent className="divide-y divide-[#292936]/70">
-            {recentSold.length === 0 ? (
-              <p className="text-xs text-[#9292A3]">No confirmed purchases yet.</p>
-            ) : (
-              recentSold.map((p) => {
-                const pl = lots.find((l) => l.player_id === p.player_id)?.players;
-                const tm = teams.find((t) => t.id === p.team_id);
+      {/* =================================================================== */}
+      {/* BOTTOM BROADCAST TICKER + SUBTLE EQUIPO KROMIUM ATTRIBUTION          */}
+      {/* =================================================================== */}
+      {showBottomTicker && !stageFocusMode && (
+        <footer className="relative z-20 shrink-0 border-t border-[#292936] bg-[#12121A]/95 px-4 py-2 sm:px-6 lg:px-8">
+          <div className="mx-auto flex max-w-[1720px] flex-wrap items-center justify-between gap-3">
+            {/* Compact Franchise Squad Count Chips */}
+            <div className="flex flex-wrap items-center gap-2 overflow-x-auto">
+              {teams.map((t) => {
+                const count = purchases.filter((p) => p.team_id === t.id).length;
+                const isLead = highestTeam?.id === t.id;
                 return (
-                  <div key={p.id} className="flex items-center justify-between py-2.5 text-xs">
-                    <div>
-                      <span className="font-semibold text-[#F5F5F7]">{pl?.full_name ?? 'Player'}</span>
-                      <span className="ml-2 text-[#9292A3]">→ {tm?.name ?? 'Team'}</span>
-                    </div>
-                    <span className="font-bold tabular-nums text-[#27C98A]">
-                      {formatCurrencyINR(p.purchase_price)}
+                  <div
+                    key={t.id}
+                    className={cn(
+                      'inline-flex items-center gap-2 rounded-lg border px-2.5 py-1 text-[11px]',
+                      isLead
+                        ? 'border-[#27C98A]/60 bg-[#27C98A]/10 text-[#F5F5F7]'
+                        : 'border-[#292936] bg-[#0A0A0F] text-[#9292A3]'
+                    )}
+                  >
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: t.primary_color }}
+                    />
+                    <span className="font-bold text-[#F5F5F7]">{t.short_code}</span>
+                    <span className="tabular-nums">
+                      {count}/{t.max_squad_size}
                     </span>
                   </div>
                 );
-              })
-            )}
-          </CardContent>
-        </Card>
+              })}
+            </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Participating Franchises</CardTitle>
-          </CardHeader>
-          <CardContent className="grid grid-cols-2 gap-3">
-            {teams.map((t) => {
-              const count = purchases.filter((p) => p.team_id === t.id).length;
-              return (
-                <div
-                  key={t.id}
-                  className="flex items-center justify-between rounded-xl border border-[#292936] bg-[#0A0A0F] px-3 py-2.5 text-xs"
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      className="h-3 w-3 shrink-0 rounded-full"
-                      style={{ backgroundColor: t.primary_color }}
-                    />
-                    <span className="truncate font-semibold text-[#F5F5F7]">{t.name}</span>
-                  </div>
-                  <span className="shrink-0 tabular-nums text-[#9292A3]">
-                    {count}/{t.max_squad_size}
-                  </span>
-                </div>
-              );
-            })}
-          </CardContent>
-        </Card>
-        </div>
+            {/* Subtle Parent Developer Attribution */}
+            <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B6B7D]">
+              <EquipoKromiumLogo variant="monogram" size="sm" />
+              <span>A PRODUCT BY EQUIPO KROMIUM.</span>
+            </div>
+          </div>
+        </footer>
       )}
     </div>
   );
