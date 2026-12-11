@@ -17,7 +17,7 @@ export async function GET(
   const { data: tournament } = await admin
     .from('tournaments')
     .select(
-      'id, slug, name, season, venue, default_purse, max_squad_size, min_squad_size, base_price_default, bid_increment_rules, countdown_seconds, extend_on_late_bid_seconds, publication_status, status'
+      'id, slug, name, season, venue, stage_music_url, default_purse, max_squad_size, min_squad_size, base_price_default, bid_increment_rules, countdown_seconds, extend_on_late_bid_seconds, publication_status, status'
     )
     .eq('slug', slug)
     .maybeSingle();

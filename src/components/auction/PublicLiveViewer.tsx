@@ -55,6 +55,7 @@ export function PublicLiveViewer({
     season: string;
     venue: string | null;
     auction_date?: string | null;
+    stage_music_url?: string | null;
   };
   initialAuction: AuctionRow | null;
   initialTeams: PublicTeamSummary[];
@@ -77,6 +78,11 @@ export function PublicLiveViewer({
   const [soundEnabled, setSoundEnabled] = React.useState(true);
   const [showOptionsBar, setShowOptionsBar] = React.useState(false);
   const [stageTicker, setStageTicker] = React.useState('');
+  const [stageMusicUrl, setStageMusicUrl] = React.useState<string | null>(
+    tournament.stage_music_url ?? null
+  );
+  const [audioAutoplayBlocked, setAudioAutoplayBlocked] = React.useState(false);
+  const stageAudioRef = React.useRef<HTMLAudioElement | null>(null);
 
   const popupTimerRef = React.useRef<number | null>(null);
   const lastBidSignatureRef = React.useRef<string>(
@@ -120,6 +126,9 @@ export function PublicLiveViewer({
     const json = await res.json();
     if (json.serverNow) {
       setClockOffsetMs(Date.parse(json.serverNow) - Date.now());
+    }
+    if (json.tournament && json.tournament.stage_music_url !== undefined) {
+      setStageMusicUrl(json.tournament.stage_music_url ?? null);
     }
     const nextTeams: PublicTeamSummary[] = json.teams ?? teams;
     if (json.auction) {
@@ -274,8 +283,35 @@ export function PublicLiveViewer({
     Boolean(auction?.is_break) ||
     ((!currentLot || !currentPlayer) && auction?.status !== 'completed');
 
+  React.useEffect(() => {
+    const audio = stageAudioRef.current;
+    if (!audio) return;
+
+    if (showSponsorStage && soundEnabled && stageMusicUrl) {
+      audio.volume = 0.65;
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.then === 'function') {
+        playPromise
+          .then(() => {
+            setAudioAutoplayBlocked(false);
+          })
+          .catch(() => {
+            setAudioAutoplayBlocked(true);
+          });
+      }
+    } else {
+      audio.pause();
+      if (!showSponsorStage) {
+        audio.currentTime = 0;
+      }
+    }
+  }, [showSponsorStage, soundEnabled, stageMusicUrl]);
+
   return (
     <div className="relative flex min-h-dvh lg:h-dvh w-full flex-col overflow-x-hidden lg:overflow-hidden bg-[#0A0A0F]">
+      {stageMusicUrl && (
+        <audio ref={stageAudioRef} src={stageMusicUrl} loop preload="auto" />
+      )}
       {/* Full-Screen Broadcast Sponsor Loop Takeover (Idle / Stage Ready / Break Time) */}
       <AnimatePresence>
         {showSponsorStage && (
@@ -294,7 +330,46 @@ export function PublicLiveViewer({
             />
 
             {/* Unobtrusive Top-Right Projector Controls (dims when idle) */}
-            <div className="absolute right-4 top-4 z-40 flex items-center gap-2 opacity-35 transition-opacity duration-200 hover:opacity-100">
+            <div
+              className={cn(
+                'absolute right-4 top-4 z-40 flex items-center gap-2 transition-opacity duration-200 hover:opacity-100',
+                audioAutoplayBlocked && stageMusicUrl && soundEnabled ? 'opacity-100' : 'opacity-35'
+              )}
+            >
+              {stageMusicUrl && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (audioAutoplayBlocked && stageAudioRef.current) {
+                      setSoundEnabled(true);
+                      void stageAudioRef.current
+                        .play()
+                        .then(() => setAudioAutoplayBlocked(false))
+                        .catch(() => {});
+                    } else {
+                      setSoundEnabled((v) => !v);
+                    }
+                  }}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[11px] font-semibold backdrop-blur-md',
+                    audioAutoplayBlocked && soundEnabled
+                      ? 'border-[#F2B84B] bg-[#F2B84B]/20 text-[#F2B84B] animate-pulse'
+                      : 'border-[#292936] bg-[#0A0A0F]/80 text-[#F5F5F7] hover:border-[#6C4DFF]'
+                  )}
+                >
+                  {soundEnabled ? (
+                    <>
+                      <Volume2 className="h-3.5 w-3.5" />
+                      <span>{audioAutoplayBlocked ? 'Enable Stage Audio' : 'Stage Audio ON'}</span>
+                    </>
+                  ) : (
+                    <>
+                      <VolumeX className="h-3.5 w-3.5 text-[#9292A3]" />
+                      <span>Audio Muted</span>
+                    </>
+                  )}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={toggleProjectorMode}

@@ -34,6 +34,7 @@ export interface TournamentRow {
   season: string;
   description: string | null;
   logo_url: string | null;
+  stage_music_url?: string | null;
   venue: string | null;
   auction_date: string | null;
   default_purse: number;

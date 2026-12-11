@@ -20,6 +20,8 @@ import {
   Hand,
   Users,
   Coffee,
+  Music,
+  Trash2,
 } from 'lucide-react';
 import type {
   AuctionRow,
@@ -78,6 +80,11 @@ export function AuctioneerConsole({
   );
   const [floorTeamId, setFloorTeamId] = React.useState(initialTeams[0]?.id ?? '');
   const [floorBump, setFloorBump] = React.useState(0);
+  const [stageMusicUrl, setStageMusicUrl] = React.useState<string | null>(
+    tournament.stage_music_url ?? null
+  );
+  const [uploadingMusic, setUploadingMusic] = React.useState(false);
+  const musicInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const popupTimerRef = React.useRef<number | null>(null);
   const showPopup = React.useCallback((notice: LivePopupNotice, durationMs = 3600) => {
@@ -565,6 +572,98 @@ export function AuctioneerConsole({
                 Set
               </Button>
             </form>
+          </div>
+        </div>
+
+        {/* Stage / Break Song (Backblaze B2) */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#292936]/80 px-5 py-2.5 bg-[#0A0A0F]/40">
+          <div className="flex items-center gap-2 text-xs text-[#9292A3]">
+            <Music className="h-3.5 w-3.5 text-[#A78BFA]" />
+            <span className="font-semibold text-[#D1C4FF]">Break / Stage Song (B2):</span>
+            {stageMusicUrl ? (
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-[#27C98A]/40 bg-[#27C98A]/10 px-2 py-0.5 text-[11px] font-semibold text-[#27C98A]">
+                Ready · Loops on Sponsor Overlay
+              </span>
+            ) : (
+              <span>No audio uploaded (optional)</span>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              ref={musicInputRef}
+              type="file"
+              accept="audio/mpeg,audio/mp3,audio/mp4,audio/x-m4a,audio/wav,audio/ogg,audio/webm,.mp3,.m4a,.wav,.ogg"
+              className="hidden"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file) return;
+                setUploadingMusic(true);
+                try {
+                  const fd = new FormData();
+                  fd.append('assetType', 'stage_music');
+                  fd.append('file', file);
+                  const res = await fetch(`/api/tournaments/${tournament.slug}/assets/upload`, {
+                    method: 'POST',
+                    body: fd,
+                  });
+                  const json = await res.json().catch(() => ({}));
+                  if (!res.ok) {
+                    pushToast({
+                      tone: 'error',
+                      title: json.error ?? 'Stage song upload failed',
+                    });
+                    return;
+                  }
+                  setStageMusicUrl(json.url ?? null);
+                  pushToast({
+                    tone: 'success',
+                    title: 'Stage song uploaded to Backblaze B2',
+                  });
+                  void sendAnnouncement({ type: 'SYNC_STATE', timestamp: Date.now() });
+                  onMutated();
+                } finally {
+                  setUploadingMusic(false);
+                }
+              }}
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              isLoading={uploadingMusic}
+              leftIcon={<Music className="h-3.5 w-3.5" />}
+              onClick={() => musicInputRef.current?.click()}
+            >
+              {stageMusicUrl ? 'Replace Song' : 'Upload Song (MP3/WAV)'}
+            </Button>
+            {stageMusicUrl && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={uploadingMusic}
+                leftIcon={<Trash2 className="h-3.5 w-3.5 text-[#F06464]" />}
+                onClick={async () => {
+                  setUploadingMusic(true);
+                  try {
+                    const res = await fetch(`/api/tournaments/${tournament.slug}/assets/upload`, {
+                      method: 'DELETE',
+                    });
+                    if (res.ok) {
+                      setStageMusicUrl(null);
+                      pushToast({ tone: 'info', title: 'Stage song removed' });
+                      void sendAnnouncement({ type: 'SYNC_STATE', timestamp: Date.now() });
+                      onMutated();
+                    }
+                  } finally {
+                    setUploadingMusic(false);
+                  }
+                }}
+              >
+                Remove
+              </Button>
+            )}
           </div>
         </div>
 

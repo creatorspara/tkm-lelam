@@ -3,7 +3,19 @@ import { requireTournamentAdminBySlug } from '@/lib/auth/tournament-guard';
 import { compressImageToWebp } from '@/lib/services/image-compression';
 import { uploadHeavyObject } from '@/lib/services/object-storage';
 
-const MAX_BYTES = 8 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const MAX_AUDIO_BYTES = 15 * 1024 * 1024;
+
+const AUDIO_EXT_MAP: Record<string, string> = {
+  'audio/mpeg': 'mp3',
+  'audio/mp3': 'mp3',
+  'audio/mp4': 'm4a',
+  'audio/x-m4a': 'm4a',
+  'audio/wav': 'wav',
+  'audio/x-wav': 'wav',
+  'audio/ogg': 'ogg',
+  'audio/webm': 'webm',
+};
 
 export async function POST(
   request: NextRequest,
@@ -23,7 +35,55 @@ export async function POST(
   const file = formData.get('file');
 
   if (!(file instanceof File)) {
-    return NextResponse.json({ error: 'Image file is required.' }, { status: 400 });
+    return NextResponse.json({ error: 'File is required.' }, { status: 400 });
+  }
+
+  if (assetType === 'stage_music') {
+    const extFromName = file.name.split('.').pop()?.toLowerCase() ?? '';
+    const isAudioMime = file.type.startsWith('audio/');
+    const allowedExts = ['mp3', 'm4a', 'wav', 'ogg', 'webm'];
+    if (!isAudioMime && !allowedExts.includes(extFromName)) {
+      return NextResponse.json(
+        { error: 'Unsupported audio format. Upload MP3, M4A, WAV, OGG, or WEBM.' },
+        { status: 400 }
+      );
+    }
+
+    if (file.size > MAX_AUDIO_BYTES) {
+      return NextResponse.json(
+        { error: 'Stage song exceeds 15 MB maximum upload limit.' },
+        { status: 400 }
+      );
+    }
+
+    const rawBytes = Buffer.from(await file.arrayBuffer());
+    const ext = AUDIO_EXT_MAP[file.type] ?? (allowedExts.includes(extFromName) ? extFromName : 'mp3');
+    const contentType = isAudioMime ? file.type : `audio/${ext === 'mp3' ? 'mpeg' : ext}`;
+    const key = `tournaments/${guard.tournament.id}/audio/stage-music-${Date.now()}.${ext}`;
+
+    try {
+      const uploaded = await uploadHeavyObject({
+        key,
+        buffer: rawBytes,
+        contentType,
+      });
+
+      await guard.adminClient
+        .from('tournaments')
+        .update({ stage_music_url: uploaded.url })
+        .eq('id', guard.tournament.id);
+
+      return NextResponse.json({
+        url: uploaded.url,
+        provider: uploaded.provider,
+        key: uploaded.key,
+      });
+    } catch (err) {
+      return NextResponse.json(
+        { error: err instanceof Error ? err.message : 'Backblaze B2 audio upload failed.' },
+        { status: 503 }
+      );
+    }
   }
 
   if (!file.type.startsWith('image/')) {
@@ -33,7 +93,7 @@ export async function POST(
     );
   }
 
-  if (file.size > MAX_BYTES) {
+  if (file.size > MAX_IMAGE_BYTES) {
     return NextResponse.json({ error: 'Logo exceeds 8 MB maximum upload limit.' }, { status: 400 });
   }
 
@@ -98,4 +158,20 @@ export async function POST(
       { status: 503 }
     );
   }
+}
+
+export async function DELETE(
+  _request: NextRequest,
+  context: { params: Promise<{ slug: string }> }
+) {
+  const { slug } = await context.params;
+  const guard = await requireTournamentAdminBySlug(slug);
+  if (!guard.ok) return guard.response;
+
+  await guard.adminClient
+    .from('tournaments')
+    .update({ stage_music_url: null })
+    .eq('id', guard.tournament.id);
+
+  return NextResponse.json({ cleared: true });
 }
