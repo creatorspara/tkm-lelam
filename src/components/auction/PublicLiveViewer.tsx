@@ -82,6 +82,7 @@ export function PublicLiveViewer({
     tournament.stage_music_url ?? null
   );
   const [audioAutoplayBlocked, setAudioAutoplayBlocked] = React.useState(false);
+  const [sponsorSlideIndex, setSponsorSlideIndex] = React.useState(0);
   const stageAudioRef = React.useRef<HTMLAudioElement | null>(null);
 
   const popupTimerRef = React.useRef<number | null>(null);
@@ -284,6 +285,14 @@ export function PublicLiveViewer({
     ((!currentLot || !currentPlayer) && auction?.status !== 'completed');
 
   React.useEffect(() => {
+    if (!showSponsorStage) return;
+    const id = window.setInterval(() => {
+      setSponsorSlideIndex((prev) => (prev === 0 ? 1 : 0));
+    }, 12000);
+    return () => window.clearInterval(id);
+  }, [showSponsorStage]);
+
+  React.useEffect(() => {
     const audio = stageAudioRef.current;
     if (!audio) return;
 
@@ -323,11 +332,26 @@ export function PublicLiveViewer({
             transition={{ duration: 0.35 }}
             className="fixed inset-0 z-30 h-dvh w-screen overflow-hidden bg-[#050508]"
           >
-            <iframe
-              src="/media/sponsor-loop.html"
-              title="TKM LELAM Broadcast Sponsor Loop"
-              className="h-full w-full border-0 pointer-events-none"
-            />
+            <AnimatePresence mode="wait">
+              <motion.iframe
+                key={sponsorSlideIndex}
+                src={
+                  sponsorSlideIndex === 0
+                    ? '/media/sponsor-loop.html'
+                    : '/media/host-auction-loop.html'
+                }
+                title={
+                  sponsorSlideIndex === 0
+                    ? 'TKM LELAM Broadcast Sponsor Loop'
+                    : 'TKM LELAM Host Your Auction Promo Loop'
+                }
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.6 }}
+                className="h-full w-full border-0 pointer-events-none"
+              />
+            </AnimatePresence>
 
             {/* Unobtrusive Top-Right Projector Controls (dims when idle) */}
             <div

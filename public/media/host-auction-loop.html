@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TKM LELAM — Host Your Football Auction (1920×1080)</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Noto+Sans+Malayalam:wght@500;700;800&family=Sora:wght@500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <style>
+    :root {
+      --purple-primary: #6C4DFF;
+      --purple-lavender: #A78BFA;
+      --purple-soft: #D1C4FF;
+      --bg-obsidian: #0A0A0F;
+      --bg-charcoal: #12121A;
+      --bg-elevated: #191923;
+      --text-white: #F5F5F7;
+      --text-muted: #9292A3;
+      --success: #27C98A;
+      --loop: 12s;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      background: var(--bg-obsidian);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Sora', sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    #stage {
+      position: relative;
+      width: 1920px;
+      height: 1080px;
+      flex-shrink: 0;
+      background: radial-gradient(circle at 50% 48%, #161326 0%, var(--bg-charcoal) 42%, var(--bg-obsidian) 100%);
+      overflow: hidden;
+      transform-origin: center center;
+    }
+
+    /* Ambient Studio Orbs */
+    .ambient-glow {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(110px);
+      will-change: transform, opacity;
+    }
+
+    .orb-1 {
+      width: 920px;
+      height: 920px;
+      left: 500px;
+      top: 80px;
+      background: radial-gradient(circle, rgba(108, 77, 255, 0.34) 0%, rgba(108, 77, 255, 0) 70%);
+      animation: orbBreath var(--loop) ease-in-out infinite;
+    }
+
+    .orb-2 {
+      width: 720px;
+      height: 520px;
+      left: 140px;
+      top: 280px;
+      background: radial-gradient(circle, rgba(39, 201, 138, 0.14) 0%, rgba(39, 201, 138, 0) 72%);
+      animation: orbOrbitLeft var(--loop) ease-in-out infinite;
+    }
+
+    .orb-3 {
+      width: 720px;
+      height: 520px;
+      right: 140px;
+      top: 280px;
+      background: radial-gradient(circle, rgba(167, 139, 250, 0.24) 0%, rgba(167, 139, 250, 0) 72%);
+      animation: orbOrbitRight var(--loop) ease-in-out infinite;
+    }
+
+    @keyframes orbBreath {
+      0%, 100% { transform: scale(1) translateY(0px); opacity: 0.72; }
+      50%      { transform: scale(1.15) translateY(-18px); opacity: 1; }
+    }
+
+    @keyframes orbOrbitLeft {
+      0%, 100% { transform: translate(0px, 0px) scale(1); opacity: 0.55; }
+      50%      { transform: translate(120px, -40px) scale(1.08); opacity: 0.85; }
+    }
+
+    @keyframes orbOrbitRight {
+      0%, 100% { transform: translate(0px, 0px) scale(1); opacity: 0.55; }
+      50%      { transform: translate(-120px, 40px) scale(1.08); opacity: 0.85; }
+    }
+
+    /* 3D Isometric Pitch Geometry */
+    .pitch-plane {
+      position: absolute;
+      inset: 0;
+      perspective: 1100px;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .pitch-svg-wrap {
+      position: absolute;
+      width: 2100px;
+      height: 1200px;
+      left: -90px;
+      top: 80px;
+      transform: rotateX(62deg) rotateZ(-8deg) translateY(110px);
+      transform-style: preserve-3d;
+      opacity: 0.28;
+      mask-image: radial-gradient(ellipse 68% 60% at 50% 50%, rgba(0,0,0,1) 15%, rgba(0,0,0,0) 85%);
+      -webkit-mask-image: radial-gradient(ellipse 68% 60% at 50% 50%, rgba(0,0,0,1) 15%, rgba(0,0,0,0) 85%);
+      animation: pitchFloat var(--loop) ease-in-out infinite;
+    }
+
+    @keyframes pitchFloat {
+      0%, 100% { transform: rotateX(62deg) rotateZ(-8deg) translateY(110px) scale(1); }
+      50%      { transform: rotateX(60deg) rotateZ(-6.5deg) translateY(96px) scale(1.03); }
+    }
+
+    .pitch-line {
+      fill: none;
+      stroke: var(--purple-lavender);
+      stroke-width: 2;
+      stroke-opacity: 0.35;
+    }
+
+    .pitch-pulse {
+      fill: none;
+      stroke: var(--purple-soft);
+      stroke-width: 3;
+      stroke-dasharray: 180 1820;
+      filter: drop-shadow(0 0 10px var(--purple-primary));
+      animation: pitchScan 6s linear infinite;
+    }
+
+    @keyframes pitchScan {
+      0%   { stroke-dashoffset: 2000; opacity: 0.9; }
+      100% { stroke-dashoffset: 0; opacity: 0.9; }
+    }
+
+    /* Chevron Wings */
+    .chevron-wings {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .chevron-group {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 680px;
+      height: 760px;
+    }
+
+    .chevron-left  { left: -40px; }
+    .chevron-right { right: -40px; transform: translateY(-50%) scaleX(-1); }
+
+    .chev-stroke {
+      fill: none;
+      stroke: var(--purple-primary);
+      stroke-width: 2.2;
+      opacity: 0.14;
+    }
+
+    .chev-energy {
+      fill: none;
+      stroke: url(#chevronGrad);
+      stroke-width: 3.5;
+      filter: drop-shadow(0 0 12px rgba(108, 77, 255, 0.85));
+      opacity: 0;
+      animation: chevronPulse 4s ease-in-out infinite;
+    }
+
+    .chev-delay-1 { animation-delay: 0s; }
+    .chev-delay-2 { animation-delay: 0.45s; }
+    .chev-delay-3 { animation-delay: 0.9s; }
+    .chev-delay-4 { animation-delay: 1.35s; }
+
+    @keyframes chevronPulse {
+      0%   { opacity: 0.08; transform: translateX(0px); }
+      30%  { opacity: 0.88; transform: translateX(-14px); }
+      65%  { opacity: 0.18; transform: translateX(-24px); }
+      100% { opacity: 0.08; transform: translateX(0px); }
+    }
+
+    /* Light Beams */
+    .light-sweeps {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .beam {
+      position: absolute;
+      top: -25%;
+      height: 150%;
+      transform: rotate(22deg);
+      will-change: transform, opacity;
+    }
+
+    .beam-1 {
+      width: 240px;
+      left: -400px;
+      background: linear-gradient(90deg, transparent 0%, rgba(108, 77, 255, 0.14) 45%, rgba(209, 196, 255, 0.22) 50%, rgba(108, 77, 255, 0.08) 60%, transparent 100%);
+      animation: beamSweep 6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
+
+    @keyframes beamSweep {
+      0%   { transform: translateX(0px) rotate(22deg); opacity: 0; }
+      15%  { opacity: 1; }
+      70%  { opacity: 0.8; }
+      100% { transform: translateX(2850px) rotate(22deg); opacity: 0; }
+    }
+
+    #particles {
+      position: absolute;
+      inset: 0;
+      width: 1920px;
+      height: 1080px;
+      pointer-events: none;
+    }
+
+    /* Broadcast Frame */
+    .broadcast-frame {
+      position: absolute;
+      inset: 44px;
+      border: 1px solid rgba(167, 139, 250, 0.14);
+      pointer-events: none;
+    }
+
+    .corner {
+      position: absolute;
+      width: 34px;
+      height: 34px;
+      border-color: var(--purple-lavender);
+      border-style: solid;
+      opacity: 0.7;
+    }
+
+    .c-tl { top: -1px; left: -1px; border-width: 3px 0 0 3px; }
+    .c-tr { top: -1px; right: -1px; border-width: 3px 3px 0 0; }
+    .c-bl { bottom: -1px; left: -1px; border-width: 0 0 3px 3px; }
+    .c-br { bottom: -1px; right: -1px; border-width: 0 3px 3px 0; }
+
+    /* Center Hero Promo Content */
+    .hero-center {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 60px 120px;
+      text-align: center;
+    }
+
+    .eyebrow-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 28px;
+      border-radius: 999px;
+      border: 1px solid rgba(167, 139, 250, 0.42);
+      background: rgba(18, 18, 26, 0.86);
+      box-shadow: 0 0 36px rgba(108, 77, 255, 0.28);
+      margin-bottom: 34px;
+      animation: floatGentle 6s ease-in-out infinite;
+    }
+
+    .eyebrow-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 12px var(--success);
+    }
+
+    .eyebrow-text {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      color: var(--purple-soft);
+    }
+
+    .headline {
+      font-size: 92px;
+      font-weight: 800;
+      line-height: 1.04;
+      letter-spacing: -0.03em;
+      color: var(--text-white);
+      text-shadow: 0 10px 45px rgba(0, 0, 0, 0.75);
+      max-width: 1380px;
+    }
+
+    .headline-accent {
+      background: linear-gradient(135deg, #F5F5F7 15%, #D1C4FF 55%, #6C4DFF 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subheadline {
+      margin-top: 22px;
+      font-size: 28px;
+      font-weight: 500;
+      color: var(--text-muted);
+      max-width: 1050px;
+      line-height: 1.45;
+    }
+
+    .subheadline strong {
+      color: var(--purple-soft);
+      font-weight: 700;
+    }
+
+    /* Feature Strip */
+    .feature-row {
+      margin-top: 44px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 18px;
+    }
+
+    .feature-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 26px;
+      border-radius: 14px;
+      border: 1px solid rgba(167, 139, 250, 0.24);
+      background: rgba(25, 25, 35, 0.78);
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-white);
+    }
+
+    .feature-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      background: var(--purple-primary);
+      box-shadow: 0 0 10px var(--purple-primary);
+    }
+
+    /* Website CTA Plate */
+    .cta-plate {
+      position: relative;
+      margin-top: 52px;
+      padding: 26px 54px;
+      border-radius: 22px;
+      border: 1px solid rgba(167, 139, 250, 0.48);
+      background: linear-gradient(135deg, rgba(108, 77, 255, 0.22) 0%, rgba(18, 18, 26, 0.94) 100%);
+      box-shadow:
+        0 24px 70px rgba(0, 0, 0, 0.75),
+        0 0 60px rgba(108, 77, 255, 0.25);
+      overflow: hidden;
+      animation: ctaPulse var(--loop) ease-in-out infinite;
+    }
+
+    @keyframes ctaPulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 24px 70px rgba(0,0,0,0.75), 0 0 45px rgba(108,77,255,0.22); }
+      50%      { transform: scale(1.02); box-shadow: 0 28px 80px rgba(0,0,0,0.85), 0 0 75px rgba(108,77,255,0.42); }
+    }
+
+    @keyframes floatGentle {
+      0%, 100% { transform: translateY(0px); }
+      50%      { transform: translateY(-6px); }
+    }
+
+    .cta-label {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: var(--purple-lavender);
+    }
+
+    .cta-url {
+      margin-top: 8px;
+      font-size: 46px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      color: var(--text-white);
+    }
+
+    .plate-energy-bar {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: rgba(108, 77, 255, 0.2);
+      overflow: hidden;
+    }
+
+    .plate-energy-runner {
+      width: 240px;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, var(--purple-soft), var(--purple-primary), transparent);
+      animation: energyRun 4s linear infinite;
+    }
+
+    @keyframes energyRun {
+      0%   { transform: translateX(-260px); }
+      100% { transform: translateX(900px); }
+    }
+
+    .attribution {
+      margin-top: 34px;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      color: #6B6B7D;
+    }
+
+    .attribution-ml {
+      font-family: 'Noto Sans Malayalam', 'Sora', sans-serif;
+      color: var(--purple-lavender);
+      margin-left: 14px;
+      letter-spacing: 0.04em;
+      text-transform: none;
+    }
+
+    .vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 50%, transparent 56%, rgba(5, 5, 8, 0.72) 100%);
+      z-index: 20;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <div class="ambient-glow">
+      <div class="orb orb-1"></div>
+      <div class="orb orb-2"></div>
+      <div class="orb orb-3"></div>
+    </div>
+
+    <div class="pitch-plane">
+      <div class="pitch-svg-wrap">
+        <svg viewBox="0 0 1600 1000" width="100%" height="100%" preserveAspectRatio="none">
+          <rect x="60" y="60" width="1480" height="880" class="pitch-line" />
+          <line x1="800" y1="60" x2="800" y2="940" class="pitch-line" />
+          <circle cx="800" cy="500" r="145" class="pitch-line" />
+          <circle cx="800" cy="500" r="8" fill="#A78BFA" opacity="0.45" />
+          <rect x="60" y="250" width="210" height="500" class="pitch-line" />
+          <rect x="1330" y="250" width="210" height="500" class="pitch-line" />
+          <rect x="60" y="60" width="1480" height="880" class="pitch-pulse" />
+        </svg>
+      </div>
+    </div>
+
+    <div class="chevron-wings">
+      <svg class="chevron-group chevron-left" viewBox="0 0 600 760">
+        <defs>
+          <linearGradient id="chevronGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#6C4DFF" stop-opacity="0.1" />
+            <stop offset="60%" stop-color="#A78BFA" stop-opacity="0.9" />
+            <stop offset="100%" stop-color="#D1C4FF" stop-opacity="1" />
+          </linearGradient>
+        </defs>
+        <polyline points="460,80 280,380 460,680" class="chev-stroke" />
+        <polyline points="370,80 190,380 370,680" class="chev-stroke" />
+        <polyline points="280,80 100,380 280,680" class="chev-stroke" />
+        <polyline points="190,80 10,380 190,680" class="chev-stroke" />
+        <polyline points="460,80 280,380 460,680" class="chev-energy chev-delay-1" />
+        <polyline points="370,80 190,380 370,680" class="chev-energy chev-delay-2" />
+        <polyline points="280,80 100,380 280,680" class="chev-energy chev-delay-3" />
+        <polyline points="190,80 10,380 190,680" class="chev-energy chev-delay-4" />
+      </svg>
+
+      <svg class="chevron-group chevron-right" viewBox="0 0 600 760">
+        <polyline points="460,80 280,380 460,680" class="chev-stroke" />
+        <polyline points="370,80 190,380 370,680" class="chev-stroke" />
+        <polyline points="280,80 100,380 280,680" class="chev-stroke" />
+        <polyline points="190,80 10,380 190,680" class="chev-stroke" />
+        <polyline points="460,80 280,380 460,680" class="chev-energy chev-delay-1" />
+        <polyline points="370,80 190,380 370,680" class="chev-energy chev-delay-2" />
+        <polyline points="280,80 100,380 280,680" class="chev-energy chev-delay-3" />
+        <polyline points="190,80 10,380 190,680" class="chev-energy chev-delay-4" />
+      </svg>
+    </div>
+
+    <div class="light-sweeps">
+      <div class="beam beam-1"></div>
+    </div>
+
+    <canvas id="particles" width="1920" height="1080"></canvas>
+
+    <div class="broadcast-frame">
+      <div class="corner c-tl"></div>
+      <div class="corner c-tr"></div>
+      <div class="corner c-bl"></div>
+      <div class="corner c-br"></div>
+    </div>
+
+    <div class="hero-center">
+      <div class="eyebrow-pill">
+        <span class="eyebrow-dot"></span>
+        <span class="eyebrow-text">Conduct Your Football Auction Live</span>
+      </div>
+
+      <h1 class="headline">
+        HOST YOUR TOURNAMENT<br />
+        <span class="headline-accent">ON TKM LELAM</span>
+      </h1>
+
+      <p class="subheadline">
+        Real-time bidding, automated player trading cards, franchise purse management, and
+        <strong>16:9 projector broadcast</strong> — built for colleges &amp; football clubs.
+      </p>
+
+      <div class="feature-row">
+        <div class="feature-chip"><span class="feature-dot"></span>Live Realtime Bidding</div>
+        <div class="feature-chip"><span class="feature-dot"></span>Auto Player Cards</div>
+        <div class="feature-chip"><span class="feature-dot"></span>Projector Stage</div>
+        <div class="feature-chip"><span class="feature-dot"></span>Purse &amp; Squad Engine</div>
+      </div>
+
+      <div class="cta-plate">
+        <div class="cta-label">Visit Our Website To Launch Your Auction</div>
+        <div class="cta-url">tkm-lelam.vercel.app</div>
+        <div class="plate-energy-bar">
+          <div class="plate-energy-runner"></div>
+        </div>
+      </div>
+
+      <div class="attribution">
+        A PRODUCT BY EQUIPO KROMIUM.
+        <span class="attribution-ml">കളി തുടങ്ങട്ടെ.</span>
+      </div>
+    </div>
+
+    <div class="vignette"></div>
+  </div>
+
+  <script>
+    const stage = document.getElementById('stage');
+    function fitStage() {
+      const scale = Math.max(window.innerWidth / 1920, window.innerHeight / 1080);
+      stage.style.transform = `scale(${scale})`;
+    }
+    window.addEventListener('resize', fitStage);
+    fitStage();
+
+    const canvas = document.getElementById('particles');
+    const ctx = canvas.getContext('2d');
+    const LOOP_MS = 12000;
+    const TWO_PI = Math.PI * 2;
+
+    function seededRandom(seed) {
+      let x = Math.sin(seed++) * 10000;
+      return x - Math.floor(x);
+    }
+
+    const particles = Array.from({ length: 52 }, (_, i) => {
+      const r1 = seededRandom(i * 13 + 2);
+      const r2 = seededRandom(i * 19 + 5);
+      const r3 = seededRandom(i * 29 + 7);
+      const r4 = seededRandom(i * 37 + 11);
+      const r5 = seededRandom(i * 43 + 17);
+      return {
+        baseX: r1 * 1920,
+        baseY: r2 * 1080,
+        radiusX: 24 + r3 * 80,
+        radiusY: 18 + r4 * 58,
+        size: 1.4 + r5 * 3.2,
+        phase: r1 * TWO_PI,
+        freqX: 1,
+        freqY: r3 > 0.5 ? 2 : 1,
+        alphaBase: 0.14 + r4 * 0.42,
+        color: r5 > 0.65 ? '209, 196, 255' : (r5 > 0.3 ? '167, 139, 250' : '108, 77, 255')
+      };
+    });
+
+    function renderParticles(now) {
+      ctx.clearRect(0, 0, 1920, 1080);
+      const progress = (now % LOOP_MS) / LOOP_MS;
+      const theta = progress * TWO_PI;
+
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        const x = p.baseX + Math.cos(theta * p.freqX + p.phase) * p.radiusX;
+        const y = p.baseY + Math.sin(theta * p.freqY + p.phase) * p.radiusY;
+        const twinkle = 0.55 + 0.45 * Math.sin(theta * 2 + p.phase);
+        const alpha = p.alphaBase * twinkle;
+
+        const grad = ctx.createRadialGradient(x, y, 0, x, y, p.size * 4.5);
+        grad.addColorStop(0, `rgba(${p.color}, ${alpha})`);
+        grad.addColorStop(0.4, `rgba(${p.color}, ${alpha * 0.35})`);
+        grad.addColorStop(1, `rgba(${p.color}, 0)`);
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(x, y, p.size * 4.5, 0, TWO_PI);
+        ctx.fill();
+      }
+      requestAnimationFrame(renderParticles);
+    }
+    requestAnimationFrame(renderParticles);
+  </script>
+</body>
+</html>
