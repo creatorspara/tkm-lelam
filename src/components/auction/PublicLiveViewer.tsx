@@ -104,6 +104,8 @@ export function PublicLiveViewer({
   const [audioAutoplayBlocked, setAudioAutoplayBlocked] = React.useState(false);
   const [sponsorSlideIndex, setSponsorSlideIndex] = React.useState(0);
   const stageAudioRef = React.useRef<HTMLAudioElement | null>(null);
+  const slideDeckRef = React.useRef<number[]>([]);
+  const wasSponsorStageRef = React.useRef(false);
 
   const popupTimerRef = React.useRef<number | null>(null);
   const lastBidSignatureRef = React.useRef<string>(
@@ -305,19 +307,38 @@ export function PublicLiveViewer({
     ((!currentLot || !currentPlayer) && auction?.status !== 'completed');
 
   React.useEffect(() => {
-    if (!showSponsorStage) return;
-    const pickRandomOther = (prev: number) => {
-      const candidates = SPONSOR_LOOPS.map((_, i) => i).filter((i) => i !== prev);
-      return candidates[Math.floor(Math.random() * candidates.length)] ?? 0;
+    const advanceDeck = () => {
+      setSponsorSlideIndex((current) => {
+        if (slideDeckRef.current.length === 0) {
+          const fresh = SPONSOR_LOOPS.map((_, i) => i);
+          for (let i = fresh.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [fresh[i], fresh[j]] = [fresh[j], fresh[i]];
+          }
+          // Ensure first slide of new deck is never the same as the current slide
+          if (fresh.length > 1 && fresh[0] === current) {
+            [fresh[0], fresh[fresh.length - 1]] = [fresh[fresh.length - 1], fresh[0]];
+          }
+          slideDeckRef.current = fresh;
+        }
+        return slideDeckRef.current.shift() ?? 0;
+      });
     };
-    const initialTimer = window.setTimeout(() => {
-      setSponsorSlideIndex(pickRandomOther);
-    }, 0);
-    const interval = window.setInterval(() => {
-      setSponsorSlideIndex(pickRandomOther);
-    }, 12000);
+
+    if (!showSponsorStage) {
+      wasSponsorStageRef.current = false;
+      return;
+    }
+
+    let enterTimer: number | null = null;
+    if (!wasSponsorStageRef.current) {
+      wasSponsorStageRef.current = true;
+      enterTimer = window.setTimeout(advanceDeck, 0);
+    }
+
+    const interval = window.setInterval(advanceDeck, 12000);
     return () => {
-      window.clearTimeout(initialTimer);
+      if (enterTimer !== null) window.clearTimeout(enterTimer);
       window.clearInterval(interval);
     };
   }, [showSponsorStage]);
