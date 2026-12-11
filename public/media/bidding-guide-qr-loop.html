@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TKM LELAM — How Bidding Works (1920×1080)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Malayalam:wght@500;700;800&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --purple-primary: #6C4DFF;
+      --purple-lavender: #A78BFA;
+      --purple-soft: #D1C4FF;
+      --bg-obsidian: #0A0A0F;
+      --bg-charcoal: #12121A;
+      --text-white: #F5F5F7;
+      --text-muted: #9292A3;
+      --success: #27C98A;
+      --loop: 12s;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 100vw; height: 100vh;
+      background: var(--bg-obsidian); overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Sora', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    #stage {
+      position: relative; width: 1920px; height: 1080px; flex-shrink: 0;
+      background: radial-gradient(circle at 50% 48%, #161326 0%, var(--bg-charcoal) 45%, var(--bg-obsidian) 100%);
+      overflow: hidden; transform-origin: center center;
+    }
+    .orb {
+      position: absolute; width: 920px; height: 920px; left: 500px; top: 80px; border-radius: 50%; filter: blur(115px);
+      background: radial-gradient(circle, rgba(108, 77, 255, 0.3) 0%, transparent 70%);
+      animation: breath var(--loop) ease-in-out infinite;
+    }
+    @keyframes breath { 0%, 100% { transform: scale(1); opacity: 0.72; } 50% { transform: scale(1.14); opacity: 1; } }
+    .broadcast-frame { position: absolute; inset: 44px; border: 1px solid rgba(167, 139, 250, 0.14); pointer-events: none; }
+    .corner { position: absolute; width: 34px; height: 34px; border-color: var(--purple-lavender); border-style: solid; opacity: 0.7; }
+    .c-tl { top: -1px; left: -1px; border-width: 3px 0 0 3px; }
+    .c-tr { top: -1px; right: -1px; border-width: 3px 3px 0 0; }
+    .c-bl { bottom: -1px; left: -1px; border-width: 0 0 3px 3px; }
+    .c-br { bottom: -1px; right: -1px; border-width: 0 3px 3px 0; }
+
+    .center {
+      position: relative; z-index: 10; width: 100%; height: 100%;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 80px 140px; text-align: center;
+    }
+    .pill {
+      display: inline-flex; align-items: center; gap: 10px; padding: 12px 26px; border-radius: 999px;
+      border: 1px solid rgba(167, 139, 250, 0.4); background: rgba(18, 18, 26, 0.85);
+      font-size: 17px; font-weight: 800; letter-spacing: 0.24em; text-transform: uppercase; color: var(--purple-soft);
+    }
+    .headline {
+      margin-top: 28px; font-size: 82px; font-weight: 800; letter-spacing: -0.03em; color: var(--text-white);
+    }
+    .steps {
+      margin-top: 52px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; width: 100%; max-width: 1480px;
+    }
+    .step {
+      padding: 40px 34px; border-radius: 24px; border: 1px solid rgba(167, 139, 250, 0.25);
+      background: rgba(18, 18, 26, 0.86); text-align: left;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.6);
+    }
+    .step-num {
+      display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px;
+      border-radius: 14px; background: rgba(108, 77, 255, 0.22); border: 1px solid rgba(167, 139, 250, 0.45);
+      font-size: 22px; font-weight: 800; color: var(--purple-soft);
+    }
+    .step-title { margin-top: 22px; font-size: 32px; font-weight: 800; color: var(--text-white); }
+    .step-desc { margin-top: 12px; font-size: 20px; line-height: 1.5; color: var(--text-muted); }
+
+    .join-banner {
+      margin-top: 48px; display: inline-flex; align-items: center; gap: 28px;
+      padding: 22px 44px; border-radius: 20px;
+      border: 1px solid rgba(39, 201, 138, 0.45); background: rgba(39, 201, 138, 0.1);
+    }
+    .join-k { font-size: 15px; font-weight: 800; letter-spacing: 0.22em; text-transform: uppercase; color: var(--success); text-align: left; }
+    .join-v { font-size: 36px; font-weight: 800; color: var(--text-white); margin-top: 4px; }
+    .vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 50%, transparent 56%, rgba(5, 5, 8, 0.72) 100%); z-index: 20; }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <div class="orb"></div>
+    <div class="broadcast-frame"><div class="corner c-tl"></div><div class="corner c-tr"></div><div class="corner c-bl"></div><div class="corner c-br"></div></div>
+    <div class="center">
+      <div class="pill">TEAM OWNERS · QUICK BIDDING GUIDE</div>
+      <h1 class="headline">HOW LIVE BIDDING WORKS</h1>
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">01</div>
+          <div class="step-title">Enter Team Code</div>
+          <div class="step-desc">Open <strong>tkm-lelam.vercel.app/join</strong> and enter your unique franchise pass code — no password required.</div>
+        </div>
+        <div class="step">
+          <div class="step-num">02</div>
+          <div class="step-title">Tap Bid Increment</div>
+          <div class="step-desc">Place instant bids from your phone. Your remaining purse and squad cap are validated automatically.</div>
+        </div>
+        <div class="step">
+          <div class="step-num">03</div>
+          <div class="step-title">Win Before 00:00</div>
+          <div class="step-desc">Hold the highest bid when the auctioneer drops the hammer to lock the player into your XI.</div>
+        </div>
+      </div>
+      <div class="join-banner">
+        <div>
+          <div class="join-k">TEAM JOIN &amp; PUBLIC LIVE PORTAL</div>
+          <div class="join-v">tkm-lelam.vercel.app/join</div>
+        </div>
+      </div>
+    </div>
+    <div class="vignette"></div>
+  </div>
+  <script>
+    const stage = document.getElementById('stage');
+    function fitStage() {
+      stage.style.transform = `scale(${Math.max(window.innerWidth / 1920, window.innerHeight / 1080)})`;
+    }
+    window.addEventListener('resize', fitStage);
+    fitStage();
+  </script>
+</body>
+</html>

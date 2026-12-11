@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TKM ലേലം — കളി തുടങ്ങട്ടെ (1920×1080)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Malayalam:wght@500;700;800&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --purple-primary: #6C4DFF;
+      --purple-lavender: #A78BFA;
+      --purple-soft: #D1C4FF;
+      --bg-obsidian: #0A0A0F;
+      --bg-charcoal: #12121A;
+      --text-white: #F5F5F7;
+      --text-muted: #9292A3;
+      --loop: 12s;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 100vw; height: 100vh;
+      background: var(--bg-obsidian); overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Sora', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    #stage {
+      position: relative; width: 1920px; height: 1080px; flex-shrink: 0;
+      background: radial-gradient(circle at 50% 48%, #1A1330 0%, var(--bg-charcoal) 45%, var(--bg-obsidian) 100%);
+      overflow: hidden; transform-origin: center center;
+    }
+    .orb {
+      position: absolute; width: 980px; height: 980px; left: 470px; top: 50px; border-radius: 50%; filter: blur(120px);
+      background: radial-gradient(circle, rgba(108, 77, 255, 0.42) 0%, transparent 70%);
+      animation: breath var(--loop) ease-in-out infinite;
+    }
+    @keyframes breath {
+      0%, 100% { transform: scale(1); opacity: 0.72; }
+      50%      { transform: scale(1.16); opacity: 1; }
+    }
+    .chevron-wings { position: absolute; inset: 0; pointer-events: none; }
+    .chevron-group { position: absolute; top: 50%; transform: translateY(-50%); width: 680px; height: 760px; }
+    .chevron-left { left: -40px; }
+    .chevron-right { right: -40px; transform: translateY(-50%) scaleX(-1); }
+    .chev-stroke { fill: none; stroke: var(--purple-primary); stroke-width: 2.4; opacity: 0.16; }
+    .chev-energy {
+      fill: none; stroke: var(--purple-lavender); stroke-width: 3.5;
+      filter: drop-shadow(0 0 12px rgba(108,77,255,0.85));
+      animation: pulse 4s ease-in-out infinite;
+    }
+    @keyframes pulse { 0%, 100% { opacity: 0.12; } 45% { opacity: 0.85; } }
+    .broadcast-frame { position: absolute; inset: 44px; border: 1px solid rgba(167, 139, 250, 0.14); pointer-events: none; }
+    .corner { position: absolute; width: 34px; height: 34px; border-color: var(--purple-lavender); border-style: solid; opacity: 0.7; }
+    .c-tl { top: -1px; left: -1px; border-width: 3px 0 0 3px; }
+    .c-tr { top: -1px; right: -1px; border-width: 3px 3px 0 0; }
+    .c-bl { bottom: -1px; left: -1px; border-width: 0 0 3px 3px; }
+    .c-br { bottom: -1px; right: -1px; border-width: 0 3px 3px 0; }
+
+    .center {
+      position: relative; z-index: 10; width: 100%; height: 100%;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 80px;
+    }
+    .kicker {
+      font-size: 20px; font-weight: 800; letter-spacing: 0.34em; text-transform: uppercase; color: var(--purple-lavender);
+    }
+    .ml-hero {
+      margin-top: 28px;
+      font-family: 'Noto Sans Malayalam', 'Sora', sans-serif;
+      font-size: 132px; font-weight: 800; line-height: 1.1;
+      background: linear-gradient(135deg, #F5F5F7 15%, #D1C4FF 55%, #6C4DFF 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 18px 50px rgba(108, 77, 255, 0.35));
+      animation: floatY 6s ease-in-out infinite;
+    }
+    @keyframes floatY { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+    .ml-sub {
+      margin-top: 18px;
+      font-family: 'Noto Sans Malayalam', 'Sora', sans-serif;
+      font-size: 56px; font-weight: 700; color: var(--purple-soft); letter-spacing: 0.02em;
+    }
+    .divider {
+      margin: 42px 0; width: 220px; height: 3px;
+      background: linear-gradient(90deg, transparent, var(--purple-primary), var(--purple-soft), var(--purple-primary), transparent);
+    }
+    .en-tagline {
+      font-size: 28px; font-weight: 800; letter-spacing: 0.28em; text-transform: uppercase; color: var(--text-white);
+    }
+    .credit {
+      margin-top: 24px; font-size: 15px; font-weight: 700; letter-spacing: 0.26em; text-transform: uppercase; color: #6B6B7D;
+    }
+    .vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 50%, transparent 56%, rgba(5, 5, 8, 0.72) 100%); z-index: 20; }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <div class="orb"></div>
+    <div class="chevron-wings">
+      <svg class="chevron-group chevron-left" viewBox="0 0 600 760">
+        <polyline points="460,80 280,380 460,680" class="chev-stroke" />
+        <polyline points="370,80 190,380 370,680" class="chev-energy" />
+        <polyline points="280,80 100,380 280,680" class="chev-stroke" />
+      </svg>
+      <svg class="chevron-group chevron-right" viewBox="0 0 600 760">
+        <polyline points="460,80 280,380 460,680" class="chev-stroke" />
+        <polyline points="370,80 190,380 370,680" class="chev-energy" />
+        <polyline points="280,80 100,380 280,680" class="chev-stroke" />
+      </svg>
+    </div>
+    <div class="broadcast-frame"><div class="corner c-tl"></div><div class="corner c-tr"></div><div class="corner c-bl"></div><div class="corner c-br"></div></div>
+    <div class="center">
+      <div class="kicker">OFFICIAL LIVE FOOTBALL AUCTION</div>
+      <div class="ml-hero">TKM ലേലം</div>
+      <div class="ml-sub">കളി തുടങ്ങട്ടെ.</div>
+      <div class="divider"></div>
+      <div class="en-tagline">REGISTER · BID · BUILD YOUR XI</div>
+      <div class="credit">A PRODUCT BY EQUIPO KROMIUM.</div>
+    </div>
+    <div class="vignette"></div>
+  </div>
+  <script>
+    const stage = document.getElementById('stage');
+    function fitStage() {
+      stage.style.transform = `scale(${Math.max(window.innerWidth / 1920, window.innerHeight / 1080)})`;
+    }
+    window.addEventListener('resize', fitStage);
+    fitStage();
+  </script>
+</body>
+</html>

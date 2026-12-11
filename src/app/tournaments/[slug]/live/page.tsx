@@ -54,7 +54,7 @@ async function LiveViewerLoader({
     supabase.from('auctions').select('*').eq('tournament_id', tournament.id).maybeSingle(),
     supabase
       .from('teams')
-      .select('id, name, short_code, primary_color, max_squad_size')
+      .select('id, name, short_code, primary_color, max_squad_size, initial_purse, remaining_purse')
       .eq('tournament_id', tournament.id)
       .order('name'),
     supabase

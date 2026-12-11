@@ -31,14 +31,24 @@ import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/States';
 import { cn, formatCurrencyINR } from '@/lib/utils';
 import { auctionOutcomeBanner } from '@/brand/motion';
+import { BroadcastStageSlide, type DynamicSlideKind } from '@/components/auction/BroadcastStageSlides';
 
-const SPONSOR_LOOPS = [
-  { src: '/media/sponsor-loop.html', title: 'TKM LELAM Broadcast Brand Loop' },
-  { src: '/media/host-auction-loop.html', title: 'TKM LELAM Host Your Auction Loop' },
-  { src: '/media/player-cards-loop.html', title: 'TKM LELAM Automated Player Cards Loop' },
-  { src: '/media/equipo-kromium-loop.html', title: 'TKM LELAM by Equipo Kromium Loop' },
-  { src: '/media/live-engine-loop.html', title: 'TKM LELAM Realtime Auction Engine Loop' },
-] as const;
+type BroadcastSlide =
+  | { id: string; type: 'html'; src: string; title: string }
+  | { id: string; type: 'dynamic'; kind: DynamicSlideKind };
+
+const SPONSOR_LOOPS: readonly BroadcastSlide[] = [
+  { id: 'brand', type: 'html', src: '/media/sponsor-loop.html', title: 'TKM LELAM Broadcast Brand Loop' },
+  { id: 'host', type: 'html', src: '/media/host-auction-loop.html', title: 'TKM LELAM Host Your Auction Loop' },
+  { id: 'cards', type: 'html', src: '/media/player-cards-loop.html', title: 'TKM LELAM Automated Player Cards Loop' },
+  { id: 'ek', type: 'html', src: '/media/equipo-kromium-loop.html', title: 'TKM LELAM by Equipo Kromium Loop' },
+  { id: 'engine', type: 'html', src: '/media/live-engine-loop.html', title: 'TKM LELAM Realtime Auction Engine Loop' },
+  { id: 'ml', type: 'html', src: '/media/malayalam-hype-loop.html', title: 'TKM ലേലം Malayalam Broadcast Loop' },
+  { id: 'guide', type: 'html', src: '/media/bidding-guide-qr-loop.html', title: 'TKM LELAM Bidding Guide Loop' },
+  { id: 'dyn-leaderboard', type: 'dynamic', kind: 'leaderboard' },
+  { id: 'dyn-top-buys', type: 'dynamic', kind: 'top_buys' },
+  { id: 'dyn-up-next', type: 'dynamic', kind: 'up_next' },
+];
 
 export interface PublicTeamSummary {
   id: string;
@@ -46,6 +56,8 @@ export interface PublicTeamSummary {
   short_code: string;
   primary_color: string;
   max_squad_size: number;
+  initial_purse?: number;
+  remaining_purse?: number;
 }
 
 export function PublicLiveViewer({
@@ -351,16 +363,42 @@ export function PublicLiveViewer({
             className="fixed inset-0 z-30 h-dvh w-screen overflow-hidden bg-[#050508]"
           >
             <AnimatePresence mode="wait">
-              <motion.iframe
-                key={SPONSOR_LOOPS[sponsorSlideIndex % SPONSOR_LOOPS.length].src}
-                src={SPONSOR_LOOPS[sponsorSlideIndex % SPONSOR_LOOPS.length].src}
-                title={SPONSOR_LOOPS[sponsorSlideIndex % SPONSOR_LOOPS.length].title}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.6 }}
-                className="h-full w-full border-0 pointer-events-none"
-              />
+              {(() => {
+                const activeSlide = SPONSOR_LOOPS[sponsorSlideIndex % SPONSOR_LOOPS.length];
+                if (activeSlide.type === 'html') {
+                  return (
+                    <motion.iframe
+                      key={activeSlide.id}
+                      src={activeSlide.src}
+                      title={activeSlide.title}
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.6 }}
+                      className="h-full w-full border-0 pointer-events-none"
+                    />
+                  );
+                }
+                return (
+                  <motion.div
+                    key={activeSlide.id}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.6 }}
+                    className="h-full w-full"
+                  >
+                    <BroadcastStageSlide
+                      kind={activeSlide.kind}
+                      tournamentName={tournament.name}
+                      tournamentSeason={tournament.season}
+                      teams={teams}
+                      lots={lots}
+                      purchases={purchases}
+                    />
+                  </motion.div>
+                );
+              })()}
             </AnimatePresence>
 
             {/* Unobtrusive Top-Right Projector Controls (dims when idle) */}
